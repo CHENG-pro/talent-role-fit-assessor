@@ -1,0 +1,2853 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>人岗匹配多源评估报告 - {{员工姓名}} vs {{目标岗位}}</title>
+<script>
+  (function () {
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var seen = false;
+    try { seen = sessionStorage.getItem('tr_intro_seen') === '1'; } catch (e) {}
+    if (!reduced && !seen) document.documentElement.classList.add('intro-ready');
+    window.__introFailSafe = window.setTimeout(function () {
+      document.documentElement.classList.remove('intro-ready');
+    }, 4200);
+  })();
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" integrity="sha384-vsrfeLOOY6KuIYKDlmVH5UiBmgIdB1oEf7p01YgWHuqmOHfZr374+odEv96n9tNC" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<style>
+  /* ============================================================
+     Executive Talent Intelligence Dossier
+     Palette: warm black + restrained gold + ivory.
+     No blue/purple, no neon, no glassmorphism, no emojis.
+     ============================================================ */
+  @property --score-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+  @property --dash { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+
+  :root {
+    color-scheme: dark;
+    --bg: #090907;
+    --bg-deep: #0E0D0A;
+    --card: #14120E;
+    --card-deep: #1A1814;
+    --card-hover: #1F1C16;
+    --border: rgba(200, 169, 106, 0.14);
+    --border-strong: rgba(200, 169, 106, 0.30);
+    --hairline: rgba(233, 225, 210, 0.08);
+    --text: #E9E1D2;
+    --text-dim: #A79F91;
+    --text-faint: #756F65;
+    --accent: #C8A96A;
+    --accent-bright: #E6C77A;
+    --accent-soft: rgba(200, 169, 106, 0.10);
+    --ivory: #E9E1D2;
+    --risk: #B96845;
+    --risk-soft: rgba(185, 104, 69, 0.12);
+    --neutral: #78938A;
+    --neutral-soft: rgba(120, 147, 138, 0.12);
+    --rail: 220px;
+    --ease: cubic-bezier(.22, .61, .36, 1);
+    --ease-soft: cubic-bezier(.4, .0, .2, 1);
+    --mouse-x: 50%;
+    --mouse-y: 30%;
+  }
+
+  body.theme-paper {
+    color-scheme: light;
+    --bg: #F4EFE2;
+    --bg-deep: #EDE6D5;
+    --card: #FFFFFF;
+    --card-deep: #FBF7EC;
+    --card-hover: #F7F1E2;
+    --border: rgba(140, 110, 50, 0.22);
+    --border-strong: rgba(140, 110, 50, 0.42);
+    --hairline: rgba(60, 48, 30, 0.12);
+    --text: #1F1A12;
+    --text-dim: #5A5040;
+    --text-faint: #8A7E6A;
+    --accent: #8A6A1F;
+    --accent-bright: #A98232;
+    --accent-soft: rgba(138, 106, 31, 0.10);
+    --ivory: #1F1A12;
+    --risk: #9A4A22;
+    --risk-soft: rgba(154, 74, 34, 0.10);
+    --neutral: #4A6B5E;
+    --neutral-soft: rgba(74, 107, 94, 0.12);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    min-width: 320px;
+    overflow-x: hidden;
+    background:
+      radial-gradient(900px circle at var(--mouse-x) var(--mouse-y), rgba(200,169,106,0.045), transparent 50%),
+      linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 60%, var(--bg) 100%);
+    color: var(--text);
+    font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 15px;
+    line-height: 1.72;
+    padding: 0 0 60px calc(var(--rail) + 48px);
+    transition: background-color .4s var(--ease-soft), color .4s var(--ease-soft);
+    position: relative;
+    isolation: isolate;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    opacity: .14;
+    pointer-events: none;
+    background-image: linear-gradient(rgba(233,225,210,.03) 1px, transparent 1px), linear-gradient(90deg, rgba(233,225,210,.03) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: linear-gradient(to bottom, black, transparent 80%);
+  }
+  #fieldCanvas {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: .9;
+  }
+  body.theme-paper #fieldCanvas { opacity: .35; }
+
+  ::selection { background: var(--accent); color: var(--bg); }
+  a { color: inherit; }
+  button { font: inherit; color: inherit; }
+
+  /* ================ Top bar ================ */
+  .topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 40;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 0 20px 0 calc(var(--rail) + 24px);
+    border-bottom: 1px solid var(--hairline);
+    background: linear-gradient(180deg, rgba(9,9,7,.92), rgba(9,9,7,.62));
+    backdrop-filter: blur(14px);
+  }
+  body.theme-paper .topbar { background: linear-gradient(180deg, rgba(244,239,226,.95), rgba(244,239,226,.78)); }
+  .topbar .crest {
+    display: flex; align-items: center; gap: 9px;
+    color: var(--accent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+  }
+  .topbar .crest::before {
+    content: "";
+    width: 7px; height: 7px;
+    background: var(--accent);
+    transform: rotate(45deg);
+  }
+  .topbar .crumbs {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-faint);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    letter-spacing: .04em;
+  }
+  .topbar .crumbs b { color: var(--text-dim); font-weight: 600; }
+  .topbar-spacer { flex: 1; }
+  .topbar-actions { display: flex; gap: 6px; }
+  .iconbtn {
+    height: 30px;
+    min-width: 30px;
+    padding: 0 9px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-dim);
+    font-size: 11px;
+    letter-spacing: .03em;
+    cursor: pointer;
+    transition: color .25s, border-color .25s, background .25s;
+  }
+  .iconbtn:hover { color: var(--accent); border-color: var(--border-strong); background: var(--accent-soft); }
+  .iconbtn .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  body.motion-off .iconbtn-motion .dot { background: var(--text-faint); }
+  body.theme-paper .iconbtn { background: rgba(255,255,255,.5); }
+
+  .progress-line {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 60;
+    width: 100%;
+    height: 1px;
+    background: rgba(233,225,210,.06);
+  }
+  .progress-line span {
+    display: block;
+    width: 0;
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-bright));
+    box-shadow: 0 0 8px rgba(200,169,106,.4);
+    transition: width .1s linear;
+  }
+
+  /* ================ Side rail ================ */
+  .rail {
+    position: fixed;
+    inset: 44px 0 0 0;
+    z-index: 30;
+    width: var(--rail);
+    display: flex;
+    flex-direction: column;
+    padding: 28px 20px 24px;
+    border-right: 1px solid var(--hairline);
+    background: rgba(9, 9, 7, .82);
+    backdrop-filter: blur(16px);
+  }
+  body.theme-paper .rail { background: rgba(244, 239, 226, .82); }
+  .rail-brand { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+  .rail-brand .mono {
+    color: var(--accent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    letter-spacing: .2em;
+    font-weight: 700;
+  }
+  .rail-brand .title {
+    color: var(--text);
+    font-family: ui-serif, "Songti SC", "STSong", serif;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -.01em;
+  }
+  .rail-meta {
+    color: var(--text-faint);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    margin-bottom: 28px;
+  }
+  .rail-label {
+    margin: 0 0 8px 0;
+    color: var(--text-faint);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+  }
+  .rail-nav { display: grid; gap: 1px; }
+  .rail-nav a {
+    position: relative;
+    display: grid;
+    grid-template-columns: 28px 1fr 14px;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 8px;
+    color: var(--text-dim);
+    font-size: 12px;
+    text-decoration: none;
+    border-left: 1px solid transparent;
+    transition: color .2s, background .2s, border-color .2s;
+  }
+  .rail-nav a::before {
+    content: attr(data-no);
+    color: var(--text-faint);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    letter-spacing: .08em;
+  }
+  .rail-nav a .indicator {
+    width: 6px; height: 6px;
+    border: 1px solid var(--text-faint);
+    transform: rotate(45deg);
+    transition: background .2s, border-color .2s, transform .2s;
+  }
+  .rail-nav a:hover { color: var(--text); background: var(--accent-soft); }
+  .rail-nav a.active { color: var(--accent); background: var(--accent-soft); border-left-color: var(--accent); }
+  .rail-nav a.active .indicator { background: var(--accent); border-color: var(--accent); }
+
+  .rail-foot { margin-top: auto; padding-top: 18px; border-top: 1px solid var(--hairline); }
+  .rail-foot p { margin: 0; color: var(--text-faint); font-size: 10px; line-height: 1.5; }
+
+  /* ================ Container ================ */
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 64px 32px 32px;
+  }
+  .skip-link {
+    position: fixed;
+    left: 16px;
+    top: -60px;
+    z-index: 90;
+    padding: 10px 14px;
+    background: var(--accent);
+    color: var(--bg);
+    font-weight: 700;
+    font-size: 12px;
+    transition: top .2s;
+  }
+  .skip-link:focus { top: 16px; }
+
+  /* ================ Cinematic intro ================ */
+  .intro {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: none;
+    place-items: center;
+    background: var(--bg);
+    transition: opacity .55s var(--ease-soft), visibility .55s;
+  }
+  html.intro-ready .intro { display: grid; }
+  .intro.done { opacity: 0; visibility: hidden; pointer-events: none; }
+  .intro-inner {
+    position: relative;
+    width: min(960px, 92vw);
+    aspect-ratio: 16/7;
+    max-height: 60vh;
+  }
+  .intro-svg {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    overflow: visible;
+  }
+  .intro .cap-node { fill: var(--bg); stroke: var(--accent); stroke-width: 1; }
+  .intro .cap-line { stroke: var(--accent); stroke-width: .6; opacity: .5; stroke-dasharray: 4 4; }
+  .intro .scan-line { stroke: var(--accent-bright); stroke-width: 1; filter: drop-shadow(0 0 4px var(--accent)); }
+  .intro .connect-line {
+    stroke: var(--accent-bright);
+    stroke-width: 1.2;
+    fill: none;
+    stroke-dasharray: 1000;
+    stroke-dashoffset: 1000;
+  }
+  .intro .axis-line { stroke: var(--accent); stroke-width: .6; opacity: .35; }
+  .intro-label {
+    position: absolute;
+    color: var(--text-dim);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    opacity: 0;
+    transition: opacity .35s;
+  }
+  .intro-label.talent { left: 0; top: 0; }
+  .intro-label.role { right: 0; top: 0; text-align: right; }
+  .intro-label.score { left: 50%; bottom: 0; transform: translateX(-50%); }
+  .intro-label b {
+    display: block;
+    color: var(--text);
+    font-family: ui-serif, "Songti SC", "STSong", serif;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    margin-top: 4px;
+  }
+  .intro-skip {
+    position: absolute;
+    right: 24px;
+    bottom: 24px;
+    padding: 8px 14px;
+    border: 1px solid var(--border-strong);
+    background: transparent;
+    color: var(--text-dim);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: color .2s, border-color .2s;
+  }
+  .intro-skip:hover { color: var(--accent); border-color: var(--accent); }
+  body.intro-playing { overscroll-behavior: contain; }
+
+  /* ================ HERO ================ */
+  .hero {
+    position: relative;
+    padding: 28px 32px 32px;
+    margin-bottom: 36px;
+    border: 1px solid var(--border);
+    background: var(--card);
+  }
+  .hero, .section { scroll-margin-top: 112px; }
+  .hero-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 22px;
+    color: var(--text-faint);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+  }
+  .hero-meta .sep { width: 1px; height: 12px; background: var(--hairline); }
+  .hero-meta .accent { color: var(--accent); }
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) minmax(0, 2.4fr) minmax(220px, 1fr);
+    gap: 28px;
+    align-items: stretch;
+  }
+  .party {
+    position: relative;
+    padding: 22px 22px 20px;
+    border: 1px solid var(--hairline);
+    background: linear-gradient(180deg, var(--card-deep), var(--card));
+  }
+  .party-tag {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 16px;
+    color: var(--accent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+  }
+  .party-tag::before { content: ""; width: 18px; height: 1px; background: var(--accent); }
+  .party-name {
+    color: var(--text);
+    font-family: ui-serif, "Songti SC", "STSong", serif;
+    font-size: 30px;
+    font-weight: 600;
+    letter-spacing: -.02em;
+    line-height: 1.08;
+    word-break: break-word;
+  }
+  .party-sub {
+    margin-top: 6px;
+    color: var(--text-dim);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .party-signal {
+    margin: 18px 0 0;
+    padding: 14px 0 0;
+    border-top: 1px solid var(--hairline);
+    display: grid; gap: 6px;
+    list-style: none;
+  }
+  .party-signal li {
+    display: grid;
+    grid-template-columns: 14px 1fr;
+    gap: 8px;
+    color: var(--text-dim);
+    font-size: 12px;
+    line-height: 1.55;
+  }
+  .party-signal li::before {
+    content: "";
+    width: 5px; height: 5px;
+    margin-top: 7px;
+    background: var(--accent);
+    transform: rotate(45deg);
+  }
+
+  .relation {
+    position: relative;
+    min-height: 320px;
+    border-left: 1px solid var(--hairline);
+    border-right: 1px solid var(--hairline);
+    padding: 18px 24px;
+    display: flex;
+    flex-direction: column;
+  }
+  .relation-canvas {
+    position: relative;
+    flex: 1;
+    min-height: 200px;
+  }
+  .relation-canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .relation-node, .relation-label, .relation-edge {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: opacity .55s var(--ease), transform .55s var(--ease);
+  }
+  .relation-node { transform: scale(.4); }
+  .hero.in-view .relation-node, .hero.in-view .relation-label, .hero.in-view .relation-edge { opacity: 1; transform: none; }
+  .relation-converge {
+    position: relative;
+    margin-top: 14px;
+    padding-top: 18px;
+    border-top: 1px dashed var(--hairline);
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 16px;
+    align-items: center;
+  }
+  .match-score-block { display: grid; gap: 2px; }
+  .match-score-label {
+    color: var(--text-faint);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+  }
+  .match-score-value {
+    color: var(--accent-bright);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: clamp(38px, 6vw, 54px);
+    font-weight: 700;
+    letter-spacing: -.04em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .match-score-value .unit {
+    color: var(--text-faint);
+    font-size: .34em;
+    font-weight: 400;
+    margin-left: 4px;
+  }
+  .match-status { text-align: right; }
+  .match-status .stat {
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .01em;
+  }
+  .match-status .stat.warn { color: var(--accent); }
+  .match-status .stat.pass { color: var(--neutral); }
+  .match-status .stat.fail { color: var(--risk); }
+  .match-status .sub {
+    color: var(--text-faint);
+    font-size: 11px;
+    margin-top: 2px;
+  }
+
+  .hero-summary {
+    margin-top: 24px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+    border-top: 1px solid var(--hairline);
+    border-bottom: 1px solid var(--hairline);
+  }
+  .hero-summary > div {
+    padding: 14px 18px;
+    border-right: 1px solid var(--hairline);
+  }
+  .hero-summary > div:last-child { border-right: 0; }
+  .hero-summary .lbl {
+    color: var(--text-faint);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .hero-summary .val { color: var(--text); font-size: 14px; line-height: 1.4; }
+  .hero-summary .val b { color: var(--accent); font-weight: 700; }
+  .hero-summary ul { margin: 0; padding: 0; list-style: none; }
+  .hero-summary ul li { color: var(--text-dim); font-size: 12px; line-height: 1.55; padding-left: 12px; position: relative; }
+  .hero-summary ul li::before { content: ""; position: absolute; left: 0; top: 9px; width: 5px; height: 1px; background: var(--accent); }
+
+  .hero-disclaimer {
+    margin-top: 14px;
+    color: var(--text-faint);
+    font-size: 11px;
+    line-height: 1.55;
+    letter-spacing: .01em;
+  }
+
+  /* ================ Section ================ */
+  .section {
+    position: relative;
+    padding: 36px 32px 32px;
+    margin-bottom: 28px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    counter-increment: chapter;
+  }
+  .section-head {
+    display: grid;
+    grid-template-columns: 44px 1fr auto;
+    align-items: end;
+    gap: 14px;
+    margin-bottom: 28px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--hairline);
+    position: relative;
+  }
+  .section-head::after {
+    content: "";
+    position: absolute;
+    left: 0; bottom: -1px;
+    width: 56px; height: 1px;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform .9s var(--ease) .15s;
+  }
+  .section.in-view .section-head::after { transform: scaleX(1); }
+  .section-no {
+    color: var(--accent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    padding-bottom: 4px;
+  }
+  .section h2 {
+    margin: 0;
+    color: var(--text);
+    font-family: ui-serif, "Songti SC", "STSong", serif;
+    font-size: clamp(22px, 2.6vw, 30px);
+    font-weight: 600;
+    letter-spacing: -.02em;
+    line-height: 1.1;
+  }
+  .section-aside {
+    color: var(--text-faint);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+  }
+  .section h3 {
+    margin: 30px 0 14px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .section h3::before { content: ""; width: 14px; height: 1px; background: var(--accent); }
+  .section > p { color: var(--text-dim); }
+
+  /* ================ Tables ================ */
+  .table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    margin: 12px 0;
+    border: 1px solid var(--hairline);
+    background: var(--bg-deep);
+    scrollbar-color: var(--accent) transparent;
+  }
+  body.theme-paper .table-wrap { background: var(--card-deep); }
+  table {
+    width: 100%;
+    min-width: 0;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  table.data-table { min-width: 680px; }
+  table.kv-table { table-layout: auto; }
+  table.kv-table td:first-child { white-space: nowrap; }
+  table th {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border-strong);
+    color: var(--accent);
+    background: var(--accent-soft);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    text-align: left;
+    white-space: nowrap;
+  }
+  table td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--hairline);
+    color: var(--text);
+    vertical-align: top;
+  }
+  table tbody tr:last-child td { border-bottom: 0; }
+  table tbody tr { transition: background .2s; }
+  table tbody tr:hover { background: var(--accent-soft); }
+  table .num { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .template-empty-row td {
+    padding: 24px 16px;
+    color: var(--text-faint);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    letter-spacing: .12em;
+    text-align: center;
+    text-transform: uppercase;
+  }
+  .template-empty-block {
+    padding: 14px 16px;
+    border-left: 1px solid var(--accent);
+    background: var(--accent-soft);
+    color: var(--text-faint);
+    font-size: 12px;
+  }
+  table .pass, .pass { color: var(--neutral); font-weight: 700; }
+  table .fail, .fail { color: var(--risk); font-weight: 700; }
+  table .warn, .warn { color: var(--accent); font-weight: 700; }
+
+  /* ================ Score bar ================ */
+  .score-bar { display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; }
+  .score-bar .bar {
+    position: relative;
+    width: 120px; height: 4px;
+    background: var(--hairline);
+    overflow: hidden;
+  }
+  .score-bar .fill {
+    display: block; width: 100%; height: 100%;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 1.1s var(--ease) .15s;
+  }
+  .section.in-view .score-bar .fill { transform: scaleX(var(--bar-scale, 0)); }
+  .fill-high { background: var(--neutral); }
+  .fill-mid { background: var(--accent); }
+  .fill-low { background: var(--risk); }
+  .score-number { min-width: 38px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--text); }
+
+  /* ================ Tags ================ */
+  .gap-tag, .intervention-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border: 1px solid currentColor;
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+  .gap-critical { color: var(--risk); }
+  .gap-moderate { color: var(--accent); }
+  .gap-minor { color: var(--neutral); }
+  .intervention-tag { color: var(--accent); background: var(--accent-soft); }
+
+  /* ================ Metric row ================ */
+  .metric-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border-top: 1px solid var(--hairline);
+    border-bottom: 1px solid var(--hairline);
+    margin: 18px 0 12px;
+  }
+  .metric-row > div {
+    padding: 18px 22px;
+    border-right: 1px solid var(--hairline);
+  }
+  .metric-row > div:last-child { border-right: 0; }
+  .metric-row > :only-child { grid-column: 1 / -1; }
+  .metric-label {
+    color: var(--text-faint);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .metric-value {
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: clamp(26px, 4vw, 36px);
+    font-weight: 700;
+    letter-spacing: -.03em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .metric-value.accent { color: var(--accent-bright); }
+  .metric-value.pass { color: var(--neutral); }
+  .metric-value.warn { color: var(--accent); }
+  .metric-value.fail { color: var(--risk); }
+  .metric-detail { margin-top: 8px; color: var(--text-dim); font-size: 11px; line-height: 1.5; }
+
+  /* ================ Charts ================ */
+  .chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0; }
+  .chart-row.single-chart { grid-template-columns: 1fr; }
+  .chart-box, .chart-full {
+    position: relative;
+    min-width: 0;
+    padding: 22px 22px 16px;
+    border: 1px solid var(--hairline);
+    background: var(--bg-deep);
+    text-align: left;
+    margin: 0;
+  }
+  .chart-full { margin: 16px 0; }
+  body.theme-paper .chart-box, body.theme-paper .chart-full { background: var(--card-deep); }
+  .chart-box h4, .chart-full h4 {
+    margin: 0 0 4px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .01em;
+  }
+  .chart-box .chart-sub, .chart-full .chart-sub {
+    margin: 0 0 14px;
+    color: var(--text-faint);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    letter-spacing: .04em;
+  }
+  .canvas-shell { position: relative; width: 100%; height: 280px; }
+  .canvas-shell canvas { width: 100% !important; height: 100% !important; }
+  .chart-fallback {
+    display: none;
+    min-height: 220px;
+    place-items: center;
+    color: var(--text-dim);
+    text-align: center;
+    font-size: 12px;
+    padding: 18px;
+  }
+  .chart-box.chart-error .canvas-shell, .chart-full.chart-error .canvas-shell { display: none; }
+  .chart-box.chart-error .chart-fallback, .chart-full.chart-error .chart-fallback { display: grid; }
+  .is-hidden { display: none !important; }
+  [hidden] { display: none !important; }
+
+  .chart-filter {
+    display: flex;
+    gap: 6px;
+    margin: -10px 0 18px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .chart-filter::-webkit-scrollbar { display: none; }
+  .chart-filter button {
+    flex: 0 0 auto;
+    padding: 7px 12px;
+    border: 1px solid var(--hairline);
+    border-radius: 2px;
+    background: transparent;
+    color: var(--text-faint);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    letter-spacing: .08em;
+    cursor: pointer;
+  }
+  .chart-filter button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+
+  /* ================ Semantic gate track ================ */
+  .gate-track {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+    margin: 20px 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: gate;
+  }
+  .gate-track li {
+    position: relative;
+    min-height: 96px;
+    padding: 34px 16px 14px;
+    border-top: 1px solid var(--hairline);
+    color: var(--text-faint);
+    opacity: .42;
+    transform: translateY(8px);
+    transition: opacity .45s var(--ease), transform .45s var(--ease), border-color .45s;
+  }
+  .gate-track li::before {
+    counter-increment: gate;
+    content: "0" counter(gate);
+    position: absolute;
+    top: -10px;
+    left: 0;
+    width: 20px;
+    height: 20px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--text-faint);
+    background: var(--card);
+    color: var(--text-faint);
+    font: 700 9px/1 ui-monospace, monospace;
+    transform: rotate(45deg);
+  }
+  .gate-track li::after { content: ""; position: absolute; left: 20px; right: 0; top: -1px; height: 1px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .55s var(--ease) .1s; }
+  #gates.in-view .gate-track li { opacity: 1; transform: none; }
+  #gates.in-view .gate-track li::after { transform: scaleX(1); }
+  #gates.in-view .gate-track li:nth-child(2) { transition-delay: .12s; }
+  #gates.in-view .gate-track li:nth-child(3) { transition-delay: .24s; }
+  #gates.in-view .gate-track li:nth-child(4) { transition-delay: .36s; }
+  .gate-track li b { display: block; margin-bottom: 4px; color: var(--text); font-size: 12px; }
+  .gate-track li span { font-size: 10px; line-height: 1.5; }
+  .gate-track li.pass::before { border-color: var(--neutral); color: var(--neutral); }
+  .gate-track li.warn::before { border-color: var(--accent); color: var(--accent); }
+  .gate-track li.fail::before { border-color: var(--risk); color: var(--risk); }
+
+  /* ================ Nine-box ================ */
+  .ninebox-layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(280px, .9fr); gap: 24px; align-items: stretch; }
+  .ninebox-panel {
+    position: relative;
+    padding: 30px 24px 24px 44px;
+    border: 1px solid var(--hairline);
+    background: var(--bg-deep);
+  }
+  body.theme-paper .ninebox-panel { background: var(--card-deep); }
+  .axis-y {
+    position: absolute;
+    left: 12px; top: 50%;
+    color: var(--text-faint);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    letter-spacing: .22em;
+    transform: rotate(-90deg) translateX(50%);
+    transform-origin: center;
+    white-space: nowrap;
+  }
+  .axis-x {
+    margin-top: 14px;
+    color: var(--text-faint);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    letter-spacing: .22em;
+    text-align: center;
+  }
+  .ninebox-grid {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 4px;
+    aspect-ratio: 1.4;
+  }
+  .ninebox-cell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 10px 12px;
+    border: 1px solid var(--hairline);
+    color: var(--text-faint);
+    background: transparent;
+    font-size: 10px;
+    cursor: pointer;
+    transition: border-color .3s, color .3s, background .3s;
+    appearance: none;
+    font: inherit;
+    text-align: left;
+    opacity: .26;
+    transform: scale(.97);
+  }
+  .ninebox-cell b {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  .ninebox-cell span { color: var(--text-faint); }
+  .ninebox-cell:hover { border-color: var(--border-strong); color: var(--text-dim); }
+  .ninebox-cell.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--text);
+  }
+  .ninebox-cell.active b { color: var(--accent); }
+  .ninebox-cell.active span { color: var(--text); }
+  .ninebox-cell.active::after {
+    content: "";
+    position: absolute;
+    right: 9px; top: 9px;
+    width: 5px; height: 5px;
+    background: var(--accent);
+    transform: rotate(45deg);
+  }
+  #ninebox.in-view .ninebox-cell { animation: matrixWake .38s var(--ease) forwards; animation-delay: calc(var(--cell-index, 0) * 65ms); }
+  .ninebox-marker {
+    position: absolute;
+    z-index: 3;
+    left: 50%; top: 50%;
+    width: 10px; height: 10px;
+    margin: -5px 0 0 -5px;
+    background: var(--accent-bright);
+    box-shadow: 0 0 0 5px var(--accent-soft);
+    transform: rotate(45deg);
+    pointer-events: none;
+    transition: left .9s var(--ease), top .9s var(--ease), opacity .25s;
+  }
+  .ninebox-hint { padding: 12px 16px; margin-top: 14px; border-left: 2px solid var(--accent); background: var(--accent-soft); color: var(--text-dim); font-size: 12px; line-height: 1.55; }
+  .ninebox-index { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+
+  /* ================ Conclusion ================ */
+  .conclusion-box {
+    position: relative;
+    padding: 28px 30px;
+    margin-top: 14px;
+    border: 1px solid var(--border-strong);
+    background:
+      linear-gradient(180deg, var(--accent-soft), transparent 60%),
+      var(--card);
+  }
+  .conclusion-box::before {
+    content: "DECISION BRIEF";
+    display: block;
+    margin-bottom: 18px;
+    color: var(--accent);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .26em;
+  }
+  .conclusion-box p { color: var(--text-dim); }
+  .conclusion-box b { color: var(--text); }
+  .trace-log {
+    padding: 12px 16px;
+    margin-top: 16px;
+    border-left: 2px solid var(--accent);
+    background: var(--accent-soft);
+    color: var(--text-dim);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  /* ================ Footer ================ */
+  .footer {
+    padding: 36px 20px 10px;
+    color: var(--text-faint);
+    font-size: 11px;
+    text-align: center;
+    border-top: 1px solid var(--hairline);
+    margin-top: 28px;
+  }
+  .footer::before {
+    content: "";
+    display: block;
+    width: 28px; height: 1px;
+    margin: 0 auto 16px;
+    background: var(--accent);
+  }
+
+  /* ================ Reveal ================ */
+  .reveal { opacity: 1; transform: none; transition: opacity .7s var(--ease-soft), transform .7s var(--ease-soft); }
+  .reveal.in-view { opacity: 1; transform: none; }
+  .reveal.in-view .section-head, .reveal.in-view .metric-row, .reveal.in-view .chart-row, .reveal.in-view > .table-wrap, .reveal.in-view > table { opacity: 1; transform: none; }
+  .reveal.in-view .metric-row { transition-delay: .08s; }
+  .reveal.in-view .chart-row { transition-delay: .14s; }
+  .reveal.in-view > .table-wrap, .reveal.in-view > table { transition-delay: .2s; }
+
+  .mobile-nav { display: none; }
+
+  /* ================ Keyframes ================ */
+  @keyframes introConnect { to { stroke-dashoffset: 0; } }
+  @keyframes matrixWake { to { opacity: 1; transform: none; } }
+
+  /* ================ Responsive ================ */
+  @media (max-width: 1280px) {
+    .container { padding: 60px 24px 24px; }
+  }
+  @media (max-width: 1080px) {
+    :root { --rail: 0px; }
+    body { padding: 0 0 60px 0; }
+    .topbar { padding-left: 20px; }
+    .rail { display: none; }
+    .container { padding: 56px 20px 24px; }
+    .mobile-nav {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 8px 16px;
+      border-bottom: 1px solid var(--hairline);
+      background: var(--bg-deep);
+      position: sticky;
+      top: 44px;
+      z-index: 25;
+      scrollbar-width: none;
+    }
+    .mobile-nav::-webkit-scrollbar { display: none; }
+    .mobile-nav a {
+      flex: 0 0 auto;
+      padding: 6px 10px;
+      border: 1px solid var(--hairline);
+      color: var(--text-dim);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      letter-spacing: .04em;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .mobile-nav a.active { color: var(--accent); border-color: var(--accent); }
+  }
+  @media (max-width: 720px) {
+    .topbar .crumbs { display: none; }
+    .topbar .crest { flex: 0 1 auto; }
+    .topbar-spacer { min-width: 0; }
+    .gate-track { grid-template-columns: 1fr 1fr; row-gap: 18px; }
+  }
+  @media (max-width: 880px) {
+    .hero-grid { grid-template-columns: 1fr; }
+    .relation { border-left: 0; border-right: 0; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); padding: 18px 8px; }
+    .hero-summary { grid-template-columns: 1fr 1fr; }
+    .hero-summary > div:nth-child(2n) { border-right: 0; }
+    .hero-summary > div:nth-child(-n+2) { border-bottom: 1px solid var(--hairline); }
+    .chart-row, .ninebox-layout { grid-template-columns: 1fr; }
+    .metric-row { grid-template-columns: 1fr; }
+    .metric-row > div { border-right: 0; border-bottom: 1px solid var(--hairline); }
+    .metric-row > div:last-child { border-bottom: 0; }
+  }
+  @media (max-width: 480px) {
+    body { font-size: 14px; }
+    .container { padding: 52px 14px 20px; }
+    .hero { padding: 22px 16px; }
+    .section { padding: 24px 18px; }
+    .section-head { grid-template-columns: 36px 1fr; }
+    .section-aside { grid-column: 1 / -1; }
+    .hero-summary { grid-template-columns: 1fr; }
+    .hero-summary > div { border-right: 0; border-bottom: 1px solid var(--hairline); }
+    .hero-summary > div:last-child { border-bottom: 0; }
+    .section > .table-wrap { margin-inline: -18px; width: calc(100% + 36px); }
+    .canvas-shell { height: 240px; }
+    .ninebox-grid { aspect-ratio: 1.1; }
+    .party-name { font-size: 24px; }
+    .match-score-value { font-size: 38px; }
+    .topbar { gap: 8px; padding-inline: 12px; }
+    .topbar .crest { font-size: 9px; letter-spacing: .12em; }
+    .iconbtn { padding: 0 8px; }
+    .iconbtn-motion span:last-child { display: none; }
+    .hero-meta > span { min-width: 0; overflow-wrap: anywhere; }
+    .relation-converge { grid-template-columns: 1fr; gap: 12px; }
+    .relation-converge > :nth-child(2) { display: none; }
+    .match-score-block, .match-status { min-width: 0; }
+    .match-status { text-align: left; }
+    .match-status .sub { overflow-wrap: anywhere; }
+    .gate-track { grid-template-columns: 1fr; row-gap: 20px; }
+    .gate-track li { min-height: 72px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    .reveal { opacity: 1; transform: none; }
+    .intro { display: none; }
+  }
+  body.motion-off *, body.motion-off *::before, body.motion-off *::after { animation-play-state: paused !important; transition-duration: .01ms !important; }
+  body.motion-off .reveal { opacity: 1; transform: none; }
+  body.motion-off .intro { display: none; }
+  body.perf-low .topbar, body.perf-low .rail { backdrop-filter: none; }
+  body.motion-off .ninebox-cell, body.motion-off .gate-track li, body.motion-off .relation-node, body.motion-off .relation-label, body.motion-off .relation-edge { opacity: 1; transform: none; }
+  body.motion-off .score-bar .fill { transform: scaleX(var(--bar-scale, 0)); }
+  body.motion-off .section-head::after, body.motion-off .gate-track li::after { transform: scaleX(1); }
+
+  /* ================ Print ================ */
+  @page { size: A4; margin: 14mm; }
+  @media print {
+    body { padding: 0; background: #fff !important; color: #1a1206; font-size: 10pt; }
+    body::before, #fieldCanvas, .topbar, .rail, .progress-line, .mobile-nav, .intro { display: none !important; }
+    .container { max-width: none; padding: 0; }
+    .hero { border-color: #b4a98f; background: #fff !important; break-after: page; padding: 12mm; }
+    .hero-grid { grid-template-columns: 1fr 1fr; }
+    .hero-grid > .party:first-child { grid-column: 1; grid-row: 1; }
+    .hero-grid > .party:last-child { grid-column: 2; grid-row: 1; }
+    .hero-grid > .relation { grid-column: 1 / -1; grid-row: 2; min-height: 220px; }
+    .party { border-color: #d8d3c8; background: #faf6ed !important; }
+    .relation { border-color: #d8d3c8; }
+    .hero-summary { border-color: #d8d3c8; }
+    .hero-summary > div { border-color: #d8d3c8; }
+    .section { border-color: #d8d3c8; background: #fff !important; break-inside: auto; padding: 6mm; margin-bottom: 5mm; }
+    .section h2, .party-name, .match-score-value { color: #1a1206; }
+    .section-no, .metric-value.accent, .metric-label, .chart-box h4, .chart-full h4 { color: #8a6a1f; }
+    table th { color: #4a3500; background: #f5efe0 !important; border-bottom-color: #b4a98f; }
+    table td { color: #1a1206; border-color: #e2dcd0; }
+    .table-wrap, .chart-box, .chart-full, .ninebox-panel, .conclusion-box { background: #faf6ed !important; border-color: #d8d3c8; }
+    .chart-box .chart-sub, .axis-y, .axis-x, .hero-meta, .rail-meta { color: #6e6553; }
+    .ninebox-cell { border-color: #d8d3c8; }
+    .ninebox-cell.active { border-color: #8a6a1f; background: #f0e6cf !important; }
+    .ninebox-cell.active b, .ninebox-cell.active span { color: #4a3500; }
+    .conclusion-box { border-color: #8a6a1f; background: #faf6ed !important; }
+    .trace-log { background: #f5efe0 !important; }
+    .reveal { opacity: 1 !important; transform: none !important; }
+    .reveal .section-head, .reveal .metric-row, .reveal .chart-row, .reveal > .table-wrap, .reveal > table { opacity: 1 !important; transform: none !important; }
+    .match-status .stat { color: #1a1206; }
+    .footer { color: #6e6553; border-color: #d8d3c8; }
+    .section-head, .chart-box, .chart-full, .ninebox-layout, .conclusion-box, tr { break-inside: avoid; }
+    .table-wrap { overflow: visible; }
+    table, table.data-table { min-width: 0; table-layout: fixed; }
+    th, td { overflow-wrap: anywhere; }
+    .chart-filter { display: none !important; }
+  }
+</style>
+<noscript><style>
+  .reveal { opacity: 1 !important; transform: none !important; }
+  .reveal .section-head, .reveal .metric-row, .reveal .chart-row, .reveal > table { opacity: 1 !important; transform: none !important; }
+  .intro { display: none !important; }
+  .canvas-shell canvas { display: none !important; }
+  .chart-fallback { display: grid !important; }
+  .chart-fallback { min-height: 0 !important; padding: 12px !important; }
+  .gate-track li, .ninebox-cell, .relation-node, .relation-label, .relation-edge { opacity: 1 !important; transform: none !important; }
+  .section-head::after, .gate-track li::after { transform: scaleX(1) !important; }
+  table { width: 100%; min-width: 0 !important; table-layout: auto; }
+</style></noscript>
+</head>
+<body>
+
+<!-- Cinematic intro -->
+<div class="intro" id="intro" role="dialog" aria-modal="true" aria-label="人才与目标岗位关系扫描开场">
+  <div class="intro-inner">
+    <svg class="intro-svg" viewBox="0 0 960 420" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <line class="axis-line" x1="0" y1="210" x2="960" y2="210" />
+      <line class="axis-line" x1="0" y1="80" x2="960" y2="80" />
+      <line class="axis-line" x1="0" y1="340" x2="960" y2="340" />
+      <circle id="introTalent" cx="120" cy="210" r="3" fill="var(--accent)" fill-opacity="0" />
+      <circle id="introRole" cx="840" cy="210" r="3" fill="var(--accent)" fill-opacity="0" />
+      <g id="introCaps"></g>
+      <g id="introCapLines"></g>
+      <line class="scan-line" id="introScan" x1="120" y1="80" x2="120" y2="340" opacity="0" />
+      <path class="connect-line" id="introConnect1" d="M120,210 Q 280,140 480,210" />
+      <path class="connect-line" id="introConnect2" d="M480,210 Q 660,280 840,210" />
+      <circle id="introScore" cx="480" cy="210" r="2" fill="var(--accent-bright)" fill-opacity="0" />
+    </svg>
+    <div class="intro-label talent" id="introTalentLabel">TALENT<b>{{员工姓名}}</b></div>
+    <div class="intro-label role" id="introRoleLabel">TARGET ROLE<b>{{目标岗位}}</b></div>
+    <div class="intro-label score" id="introScoreLabel">MATCH<b>{{匹配度总分}} / 100</b></div>
+  </div>
+  <button class="intro-skip" id="introSkip" type="button">SKIP INTRO &rarr;</button>
+</div>
+
+<a class="skip-link" href="#main-content">跳至报告正文</a>
+<div class="progress-line" aria-hidden="true"><span id="scrollProgress"></span></div>
+
+<header class="topbar" role="banner">
+  <div class="crest">Talent Dossier</div>
+  <div class="crumbs">EVAL / <b>{{员工姓名}}</b> &rarr; {{目标岗位}} &middot; {{评估日期}}</div>
+  <div class="topbar-spacer"></div>
+  <div class="topbar-actions">
+    <button class="iconbtn iconbtn-motion" id="motionToggle" type="button" aria-pressed="true" aria-label="切换页面动效"><span class="dot" aria-hidden="true"></span><span>MOTION</span></button>
+    <button class="iconbtn" id="themeToggle" type="button" aria-label="切换主题"><span>PAPER</span></button>
+    <button class="iconbtn" id="printBtn" type="button" aria-label="打印或导出 PDF"><span>PDF</span></button>
+  </div>
+</header>
+
+<aside class="rail" aria-label="报告章节导航">
+  <div class="rail-brand">
+    <span class="mono">TR-01</span>
+    <span class="title">人才情报卷宗</span>
+  </div>
+  <p class="rail-meta">Executive Talent<br>Intelligence Dossier</p>
+  <p class="rail-label">Chapter Index</p>
+  <nav class="rail-nav" id="railNav">
+    <a href="#overview" data-no="00"><span class="indicator"></span>关系总览</a>
+    <a href="#profile" data-no="01"><span class="indicator"></span>基本信息</a>
+    <a href="#gates" data-no="02"><span class="indicator"></span>门槛轨迹</a>
+    <a href="#visuals" data-no="03"><span class="indicator"></span>数据洞察</a>
+    <a href="#dimensions" data-no="04"><span class="indicator"></span>能力剖面</a>
+    <a href="#gaps" data-no="05"><span class="indicator"></span>差距诊断</a>
+    <a href="#ninebox" data-no="06"><span class="indicator"></span>能量矩阵</a>
+    <a href="#scenario" data-no="07"><span class="indicator"></span>场景验证</a>
+    <a href="#development" data-no="08"><span class="indicator"></span>发展路径</a>
+    <a href="#decision" data-no="09"><span class="indicator"></span>综合结论</a>
+  </nav>
+  <div class="rail-foot">
+    <p>本卷宗由人才评估证据工作台生成，仅供人工复核参考，不替代组织决策。</p>
+  </div>
+</aside>
+
+<nav class="mobile-nav" id="mobileNav" aria-label="移动端章节导航">
+  <a href="#overview" data-no="00">总览</a>
+  <a href="#profile" data-no="01">基本信息</a>
+  <a href="#gates" data-no="02">门槛</a>
+  <a href="#visuals" data-no="03">洞察</a>
+  <a href="#dimensions" data-no="04">剖面</a>
+  <a href="#gaps" data-no="05">差距</a>
+  <a href="#ninebox" data-no="06">九宫格</a>
+  <a href="#scenario" data-no="07">场景</a>
+  <a href="#development" data-no="08">发展</a>
+  <a href="#decision" data-no="09">结论</a>
+</nav>
+
+<canvas id="fieldCanvas" aria-hidden="true"></canvas>
+
+<main class="container" id="main-content">
+
+  <!-- ========== HERO ========== -->
+  <header class="hero reveal" id="overview">
+    <div class="hero-meta">
+      <span>DOSSIER / TR-01</span>
+      <span class="sep"></span>
+      <span class="accent">{{评估日期}}</span>
+      <span class="sep"></span>
+      <span>{{流程完成阶段}}</span>
+      <span class="sep"></span>
+      <span>材料完整度 {{材料完整度}}</span>
+    </div>
+
+    <div class="hero-grid">
+      <div class="party">
+        <div class="party-tag">Talent Signal</div>
+        <div class="party-name">{{员工姓名}}</div>
+        <div class="party-sub">{{员工工号}} · 当前岗位 {{当前岗位}}</div>
+        <ul class="party-signal">
+          <li>履历、绩效、能力、场景反馈多源证据聚合</li>
+          <li>每个能力节点附带可追溯证据</li>
+        </ul>
+      </div>
+
+      <div class="relation">
+        <div class="relation-canvas" id="relationCanvas">
+          <svg viewBox="0 0 600 220" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+            <circle cx="40" cy="110" r="6" fill="var(--accent)" />
+            <circle cx="40" cy="110" r="14" fill="none" stroke="var(--accent)" stroke-opacity=".4" />
+            <circle cx="560" cy="110" r="6" fill="var(--accent)" />
+            <circle cx="560" cy="110" r="14" fill="none" stroke="var(--accent)" stroke-opacity=".4" />
+            <g id="rCapNodes"></g>
+            <g id="rCapLines"></g>
+            <line x1="300" y1="40" x2="300" y2="180" stroke="var(--accent)" stroke-opacity=".2" stroke-dasharray="2 4" />
+          </svg>
+        </div>
+        <div class="relation-converge">
+          <div class="match-score-block">
+            <span class="match-score-label">Match Index</span>
+            <span class="match-score-value"><span id="matchScoreText">{{匹配度总分}}</span><span class="unit">/100</span></span>
+          </div>
+          <div></div>
+          <div class="match-status">
+            <div class="stat {{综合结论色}}">{{综合结论建议}}</div>
+            <div class="sub">{{综合结论简述}}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="party">
+        <div class="party-tag">Target Role</div>
+        <div class="party-name">{{目标岗位}}</div>
+        <div class="party-sub">门槛参考线 {{门槛1阈值}} 分 · 门槛③ {{门槛3阈值}} 分</div>
+        <ul class="party-signal">
+          <li>四维加权：硬性 / 专业 / 经验 / 绩效</li>
+          <li>场景验证须人工复核后释放</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="hero-summary">
+      <div>
+        <div class="lbl">Top Evidence</div>
+        <ul>
+          <li>{{核心证据1}}</li>
+          <li>{{核心证据2}}</li>
+          <li>{{核心证据3}}</li>
+        </ul>
+      </div>
+      <div>
+        <div class="lbl">Gaps to Review</div>
+        <ul>
+          <li>{{核心差距1}}</li>
+          <li>{{核心差距2}}</li>
+          <li>{{核心差距3}}</li>
+        </ul>
+      </div>
+      <div>
+        <div class="lbl">Threshold Status</div>
+        <div class="val">门槛① <b>{{门槛1判定}}</b><br>门槛③ <b>{{门槛3判定}}</b></div>
+      </div>
+      <div>
+        <div class="lbl">Evidence Confidence</div>
+        <div class="val">材料完整度 <b>{{材料完整度}}</b><br>场景反馈 <b>{{场景验证完整度}}</b></div>
+      </div>
+    </div>
+
+    <p class="hero-disclaimer">本卷宗聚合履历、能力、绩效与场景反馈，以可追溯证据呈现岗位适配度。所有结论供人工复核，不替代组织录用、晋升或淘汰决策。</p>
+  </header>
+
+  <!-- ========== 一、基本信息 ========== -->
+  <section class="section reveal" id="profile">
+    <div class="section-head">
+      <div class="section-no">01 / PROFILE</div>
+      <h2>一、基本信息</h2>
+      <div class="section-aside">Baseline</div>
+    </div>
+    <table class="kv-table" aria-label="员工与评估任务基本信息">
+      <tr><td style="width:140px;color:var(--text-dim)">员工姓名 / 工号</td><td>{{员工姓名}} / {{员工工号}}</td></tr>
+      <tr><td style="color:var(--text-dim)">当前岗位</td><td>{{当前岗位}}</td></tr>
+      <tr><td style="color:var(--text-dim)">评估目标岗位</td><td>{{目标岗位}}</td></tr>
+      <tr><td style="color:var(--text-dim)">评估材料清单</td><td>{{材料清单}}</td></tr>
+      <tr><td style="color:var(--text-dim)">材料完整度</td><td>{{材料完整度}}</td></tr>
+      <tr><td style="color:var(--text-dim)">流程完成阶段</td><td>{{流程完成阶段}}</td></tr>
+    </table>
+  </section>
+
+  <!-- ========== 二、门槛决策记录 ========== -->
+  <section class="section reveal" id="gates">
+    <div class="section-head">
+      <div class="section-no">02 / GATES</div>
+      <h2>二、门槛决策记录</h2>
+      <div class="section-aside">Threshold Trajectory</div>
+    </div>
+    <p>三道门槛依次串行；前置门槛未达参考线即终止当前流程。下方时间轴按节点激活呈现实际轨迹。</p>
+
+    <ol class="gate-track" aria-label="四阶段门槛流程">
+      <li class="{{门槛1判定色}}"><b>材料匹配</b><span>实际 {{匹配度总分}} / 参考线 {{门槛1阈值}}</span></li>
+      <li class="{{门槛2判定色}}"><b>场景审核</b><span>{{门槛2状态}} · {{门槛2判定}}</span></li>
+      <li class="{{门槛2判定色}}"><b>HR 发送</b><span>{{门槛2去向}}</span></li>
+      <li class="{{门槛3判定色}}"><b>反馈评分</b><span>实际 {{场景验证总分}} / 参考线 {{门槛3阈值}}</span></li>
+    </ol>
+
+    <div class="chart-full">
+      <h4>门槛轨迹</h4>
+      <div class="chart-sub">从阶段1材料匹配度 -> 阶段2场景审核 -> 阶段4反馈评分</div>
+      <div class="canvas-shell"><canvas id="chartGateTrajectory" role="img" aria-label="门槛轨迹时间轴"></canvas></div>
+      <div class="chart-fallback">门槛① 阈值 {{门槛1阈值}} 分，实际 {{匹配度总分}}；门槛② {{门槛2状态}}；门槛③ 阈值 {{门槛3阈值}} 分，实际 {{场景验证总分}}。</div>
+    </div>
+
+    <table class="data-table" id="gateDecisionTable" data-chart-source="gate-decision">
+      <thead>
+        <tr>
+          <th>门槛</th>
+          <th>判定对象</th>
+          <th>阈值</th>
+          <th>实际值</th>
+          <th>参考线状态</th>
+          <th>流程去向</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>门槛① 匹配度</td>
+          <td>综合匹配度总分</td><td class="num">{{门槛1阈值}}</td>
+          <td class="num" style="font-weight:700">{{匹配度总分}}</td>
+          <td class="{{门槛1判定色}}">{{门槛1判定}}</td>
+          <td>{{门槛1去向}}</td>
+        </tr>
+        <tr>
+          <td>门槛② 场景审核</td>
+          <td>HR审核结果</td><td>人工判定</td>
+          <td>{{门槛2状态}}</td>
+          <td class="{{门槛2判定色}}">{{门槛2判定}}</td>
+          <td>{{门槛2去向}}</td>
+        </tr>
+        <tr>
+          <td>门槛③ 反馈评分</td>
+          <td>场景验证总分</td><td class="num">{{门槛3阈值}}</td>
+          <td class="num" style="font-weight:700">{{场景验证总分}}</td>
+          <td class="{{门槛3判定色}}">{{门槛3判定}}</td>
+          <td>{{门槛3去向}}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="metric-row" style="margin-top:20px">
+      <div>
+        <div class="metric-label">门槛① 综合匹配度</div>
+        <div class="metric-value accent">{{匹配度总分}}</div>
+        <div class="metric-detail">阈值 {{门槛1阈值}} 分 · {{门槛1判定}}</div>
+      </div>
+      <div>
+        <div class="metric-label">门槛② HR场景审核</div>
+        <div class="metric-value">{{门槛2状态}}</div>
+        <div class="metric-detail">{{门槛2详情}}</div>
+      </div>
+      <div>
+        <div class="metric-label">门槛③ 场景验证分</div>
+        <div class="metric-value {{门槛3判定色}}">{{场景验证总分}}</div>
+        <div class="metric-detail">阈值 {{门槛3阈值}} 分 · {{门槛3判定}}</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 三、评估可视化 ========== -->
+  <section class="section reveal" id="visuals">
+    <div class="section-head">
+      <div class="section-no">03 / VISUALS</div>
+      <h2>三、评估可视化</h2>
+      <div class="section-aside">Weight · Distribution · Delta</div>
+    </div>
+
+    <div class="chart-filter" role="group" aria-label="图表视图筛选">
+      <button type="button" data-filter="all" aria-pressed="true">综合</button>
+      <button type="button" data-filter="dimension" aria-pressed="false">权重与维度</button>
+      <button type="button" data-filter="evidence" aria-pressed="false">证据分布</button>
+      <button type="button" data-filter="delta" aria-pressed="false">阶段变化</button>
+    </div>
+
+    <div class="chart-row">
+      <figure class="chart-box" data-chart-group="dimension">
+        <h4>各维度权重占比</h4>
+        <div class="chart-sub">分段权重比例带 · 加权合成总分</div>
+        <div class="canvas-shell"><canvas id="chartWeightPie" role="img" aria-label="各维度权重占比图"></canvas></div>
+        <div class="chart-fallback">完整数据见“能力剖面”章节。</div>
+      </figure>
+      <figure class="chart-box" data-chart-group="evidence">
+        <h4>专业能力项匹配分布</h4>
+        <div class="chart-sub">证据节点图 · 节点高度代表得分，颜色代表判定</div>
+        <div class="canvas-shell"><canvas id="chartCapDoughnut" role="img" aria-label="专业能力项匹配分布图"></canvas></div>
+        <div class="chart-fallback">完整数据见“专业能力明细”表格。</div>
+      </figure>
+    </div>
+
+    <div class="chart-row">
+      <figure class="chart-box" data-chart-group="dimension">
+        <h4>各维度匹配度得分（门槛①：{{门槛1阈值}}分）</h4>
+        <div class="chart-sub">Bullet chart · 含参考线与差距</div>
+        <div class="canvas-shell"><canvas id="chartDimBar" role="img" aria-label="各维度匹配度得分图"></canvas></div>
+        <div class="chart-fallback">完整数据见“能力剖面”章节。</div>
+      </figure>
+      <figure class="chart-box {{对比图显示类}}" id="boxCompareChart" data-chart-group="delta">
+        <h4>阶段1匹配度 vs 阶段4场景验证</h4>
+        <div class="chart-sub">Delta chart · 两阶段差值</div>
+        <div class="canvas-shell"><canvas id="chartCompareBar" role="img" aria-label="匹配度与场景验证得分对比图"></canvas></div>
+        <div class="chart-fallback">分数可在门槛轨迹中查看。</div>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ========== 四、各维度匹配度评分 ========== -->
+  <section class="section reveal" id="dimensions">
+    <div class="section-head">
+      <div class="section-no">04 / PROFILE</div>
+      <h2>四、各维度匹配度评分（阶段1）</h2>
+      <div class="section-aside">Four-Dimension Bullet</div>
+    </div>
+    <table class="data-table" id="dimensionSummaryTable" data-chart-source="dimension-summary">
+      <thead>
+        <tr><th>维度</th><th>权重</th><th>维度得分</th><th>加权得分</th><th>判定</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>硬性条件匹配</td><td class="num">{{W1}}%</td>
+          <td>
+            <span class="score-bar"><span class="bar" aria-hidden="true"><span class="fill fill-mid"></span></span><strong class="score-number">{{硬性得分}}</strong></span>
+          </td>
+          <td class="num">{{硬性加权}}</td><td>{{硬性判定}}</td>
+        </tr>
+        <tr>
+          <td>专业能力匹配</td><td class="num">{{W2}}%</td>
+          <td>
+            <span class="score-bar"><span class="bar" aria-hidden="true"><span class="fill fill-mid"></span></span><strong class="score-number">{{专业得分}}</strong></span>
+          </td>
+          <td class="num">{{专业加权}}</td><td>达标{{达标数}}/待验证{{待验数}}/部分具备{{部分数}}/未体现{{未体现数}}</td>
+        </tr>
+        <tr>
+          <td>经验匹配</td><td class="num">{{W3}}%</td>
+          <td>
+            <span class="score-bar"><span class="bar" aria-hidden="true"><span class="fill fill-mid"></span></span><strong class="score-number">{{经验得分}}</strong></span>
+          </td>
+          <td class="num">{{经验加权}}</td><td>{{经验判定}}</td>
+        </tr>
+        <tr>
+          <td>绩效表现</td><td class="num">{{W4}}%</td>
+          <td>
+            <span class="score-bar"><span class="bar" aria-hidden="true"><span class="fill fill-high"></span></span><strong class="score-number">{{绩效得分}}</strong></span>
+          </td>
+          <td class="num">{{绩效加权}}</td><td>{{绩效判定}}</td>
+        </tr>
+        <tr>
+          <td style="font-weight:700">匹配度总分</td><td class="num">100%</td>
+          <td colspan="2" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:22px;font-weight:700;color:var(--accent-bright)">{{匹配度总分}}</td>
+          <td><b>{{匹配度等级}}</b></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>专业能力明细</h3>
+    <table class="data-table" id="abilityDetailTable" data-chart-source="ability-detail">
+      <thead><tr><th>能力项</th><th>岗位要求层级</th><th>员工具备情况</th><th>判定</th><th>得分</th></tr></thead>
+      <tbody>
+        {{能力项明细行}}
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ========== 五、差距分析 ========== -->
+  <section class="section reveal" id="gaps">
+    <div class="section-head">
+      <div class="section-no">05 / GAPS</div>
+      <h2>五、差距分析</h2>
+      <div class="section-aside">Bridge Diagnostic</div>
+    </div>
+
+    <div class="chart-full">
+      <h4>人岗能力差距桥</h4>
+      <div class="chart-sub">哑铃图 · 岗位要求与员工现状双端连接，差值越大风险越高</div>
+      <div class="canvas-shell"><canvas id="chartGapDumbbell" role="img" aria-label="人岗能力差距哑铃图"></canvas></div>
+      <div class="chart-fallback">完整差距数据见下方表格。</div>
+    </div>
+
+    <table class="data-table" id="gapSourceTable" data-chart-source="gap-analysis">
+      <thead><tr><th>序号</th><th>差距项</th><th>岗位要求</th><th>员工现状</th><th>差距程度</th><th>影响说明</th></tr></thead>
+      <tbody>
+        {{差距分析行}}
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ========== 六、九宫格定位 ========== -->
+  <section class="section reveal" id="ninebox">
+    <div class="section-head">
+      <div class="section-no">06 / MATRIX</div>
+      <h2>六、九宫格定位</h2>
+      <div class="section-aside">Talent Energy Matrix</div>
+    </div>
+    <div class="ninebox-layout">
+      <div class="ninebox-panel" aria-label="人才九宫格，当前定位 {{九宫格编号}} {{九宫格名称}}">
+        <div class="axis-y">潜力 POTENTIAL</div>
+        <div class="ninebox-grid" id="nineboxGrid">
+          <button class="ninebox-cell" type="button" data-grid="7" style="--cell-index:0"><b>07</b><span>发展观察</span></button>
+          <button class="ninebox-cell" type="button" data-grid="8" style="--cell-index:1"><b>08</b><span>成长骨干</span></button>
+          <button class="ninebox-cell" type="button" data-grid="9" style="--cell-index:2"><b>09</b><span>持续拓展</span></button>
+          <button class="ninebox-cell" type="button" data-grid="4" style="--cell-index:3"><b>04</b><span>支持转化</span></button>
+          <button class="ninebox-cell" type="button" data-grid="5" style="--cell-index:4"><b>05</b><span>稳定发展</span></button>
+          <button class="ninebox-cell" type="button" data-grid="6" style="--cell-index:5"><b>06</b><span>拓展挑战</span></button>
+          <button class="ninebox-cell" type="button" data-grid="1" style="--cell-index:6"><b>01</b><span>补充证据</span></button>
+          <button class="ninebox-cell" type="button" data-grid="2" style="--cell-index:7"><b>02</b><span>稳定贡献</span></button>
+          <button class="ninebox-cell" type="button" data-grid="3" style="--cell-index:8"><b>03</b><span>深化专长</span></button>
+          <span class="ninebox-marker" id="nineboxMarker" aria-hidden="true"></span>
+        </div>
+        <div class="axis-x">绩效 PERFORMANCE</div>
+      </div>
+      <div>
+        <div class="metric-row" style="margin: 0 0 16px;">
+          <div>
+            <div class="metric-label">当前定位</div>
+            <div class="metric-value accent"><span class="ninebox-index">{{九宫格编号}}</span></div>
+            <div class="metric-detail">{{九宫格名称}}</div>
+          </div>
+        </div>
+        <table class="kv-table" aria-label="九宫格定位说明">
+          <tr><td style="width:128px;color:var(--text-dim)">绩效等级</td><td>{{绩效等级}} - {{绩效依据}}</td></tr>
+          <tr><td style="color:var(--text-dim)">潜力等级</td><td>{{潜力等级}} <span style="font-size:12px;color:var(--text-dim)">（{{潜力置信度}}）</span></td></tr>
+          <tr><td style="color:var(--text-dim)">发展策略</td><td>{{发展策略}}</td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 七、场景验证结果 ========== -->
+  <section class="section reveal {{场景验证显示类}}" id="scenario">
+    <div class="section-head">
+      <div class="section-no">07 / SCENARIO</div>
+      <h2>七、场景验证结果（阶段2-4）</h2>
+      <div class="section-aside">Capability Feedback</div>
+    </div>
+
+    <h3>场景概述</h3>
+    <table class="kv-table" aria-label="场景验证概述">
+      <tr><td style="width:160px;color:var(--text-dim)">场景编号与名称</td><td>{{场景编号}} / {{场景名称}}</td></tr>
+      <tr><td style="color:var(--text-dim)">场景类型</td><td>{{场景类型}}</td></tr>
+      <tr><td style="color:var(--text-dim)">关联岗位职责</td><td>{{场景关联职责}}</td></tr>
+      <tr><td style="color:var(--text-dim)">关联考察能力项</td><td>{{场景考察能力}}</td></tr>
+      <tr><td style="color:var(--text-dim)">场景背景</td><td>{{场景背景}}</td></tr>
+    </table>
+
+    <h3>场景问题与人员反馈</h3>
+    {{场景问题与反馈卡}}
+
+    <h3>场景验证总分与门槛③判定</h3>
+    <div class="metric-row">
+      <div>
+        <div class="metric-label">场景验证总分</div>
+        <div class="metric-value accent">{{场景验证总分}}</div>
+        <div class="metric-detail">各题加权平均</div>
+      </div>
+      <div>
+        <div class="metric-label">门槛③阈值</div>
+        <div class="metric-value warn">{{门槛3阈值}}</div>
+        <div class="metric-detail">默认60分</div>
+      </div>
+      <div>
+        <div class="metric-label">判定</div>
+        <div class="metric-value {{门槛3判定色}}">{{门槛3判定}}</div>
+        <div class="metric-detail">{{门槛3去向}}</div>
+      </div>
+    </div>
+
+    <h3>预评估 vs 实际反馈对比</h3>
+    <div class="chart-full">
+      <h4>预评估 vs 实际反馈差异轨迹</h4>
+      <div class="chart-sub">每题预估区间、实际得分与差异方向</div>
+      <div class="canvas-shell"><canvas id="chartScenarioDelta" role="img" aria-label="预评估与实际反馈差异轨迹图"></canvas></div>
+      <div class="chart-fallback">详细数据见下方表格。</div>
+    </div>
+    <table class="data-table" id="scenarioDeltaTable" data-chart-source="scenario-delta">
+      <thead><tr><th>问题</th><th>预估得分区间</th><th>实际得分</th><th>差异说明</th></tr></thead>
+      <tbody>
+        {{预评实评对比行}}
+      </tbody>
+    </table>
+
+    <!-- HR干预留痕 -->
+    <h3>HR 干预留痕记录</h3>
+    <div class="chart-full">
+      <h4>人工改分前后轨迹</h4>
+      <div class="chart-sub">模型初评 -> HR修改后 -> 最终评分</div>
+      <div class="canvas-shell"><canvas id="chartHrTrace" role="img" aria-label="人工改分前后轨迹图"></canvas></div>
+      <div class="chart-fallback">详细改分记录见下方表格。</div>
+    </div>
+    <div id="hrInterventionSource" data-chart-source="hr-intervention">{{HR干预留痕内容}}</div>
+  </section>
+
+  <!-- ========== 八、发展建议 ========== -->
+  <section class="section reveal" id="development">
+    <div class="section-head">
+      <div class="section-no">08 / DEVELOPMENT</div>
+      <h2>八、发展建议</h2>
+      <div class="section-aside">Growth Plan</div>
+    </div>
+    <table class="data-table" id="developmentTable">
+      <thead><tr><th>序号</th><th>对应差距项</th><th>发展建议</th><th>建议类型</th><th>预期周期</th></tr></thead>
+      <tbody>
+        {{发展建议行}}
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ========== 九、综合结论 ========== -->
+  <section class="section reveal" id="decision">
+    <div class="section-head">
+      <div class="section-no">09 / DECISION</div>
+      <h2>九、综合结论</h2>
+      <div class="section-aside">For Human Review</div>
+    </div>
+    <div class="conclusion-box">
+      <p style="margin-bottom:12px"><b>匹配度结论：</b>{{匹配度结论}}</p>
+      <p style="margin-bottom:12px"><b>场景验证结论：</b>{{场景验证结论}}</p>
+      <p style="margin-bottom:16px"><b>综合结论：</b>{{综合结论}}</p>
+      <p style="color:var(--accent);font-weight:700;letter-spacing:.04em">重点关注项</p>
+      <ul style="margin:8px 0 0 20px;color:var(--text-dim)">
+        {{重点关注项}}
+      </ul>
+      <div class="trace-log">{{审计留痕}}</div>
+    </div>
+  </section>
+
+  <!-- ========== Footer ========== -->
+  <footer class="footer">
+    <p>人才评估证据工作台 · 基于所提供材料整理</p>
+    <p style="margin-top:4px;color:var(--text-faint)">仅供人才盘点辅助分析参考，不构成录用/晋升/淘汰决策依据 · 生成时间 {{生成时间}}</p>
+  </footer>
+
+</main>
+
+<!-- ============================================================
+     Fixed script. Reads already-escaped DOM text only.
+     No user content is inserted into JS context.
+     ============================================================ -->
+<script>
+(function removeFosteredRowPlaceholders() {
+  var rowSlotPattern = /^\s*\{\{(?:能力项明细行|差距分析行|预评实评对比行|发展建议行)\}\}\s*$/;
+  var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  var pending = [];
+  while (walker.nextNode()) {
+    var node = walker.currentNode;
+    if (rowSlotPattern.test(node.nodeValue || '')) pending.push(node);
+  }
+  pending.forEach(function (node) { if (node.parentNode) node.parentNode.removeChild(node); });
+  [
+    ['abilityDetailTable', 5, '等待专业能力数据生成'],
+    ['gapSourceTable', 6, '等待差距数据生成'],
+    ['scenarioDeltaTable', 4, '等待场景反馈数据生成'],
+    ['developmentTable', 5, '等待发展建议生成']
+  ].forEach(function (config) {
+    var table = document.getElementById(config[0]);
+    var tbody = table && table.tBodies[0];
+    if (!tbody || tbody.rows.length) return;
+    var row = tbody.insertRow();
+    row.className = 'template-empty-row';
+    var cell = row.insertCell();
+    cell.colSpan = config[1];
+    cell.textContent = config[2];
+  });
+  document.documentElement.classList.remove('motion-ready');
+  document.querySelectorAll('.reveal').forEach(function (item) { item.classList.add('in-view'); });
+})();
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  'use strict';
+
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var motionOff = reduceMotion;
+  var chartRegistry = [];
+  var fieldController = { setEnabled: function () {}, drawStatic: function () {}, setPointer: function () {} };
+  var scoreCounterStarted = false;
+  var perfTier = (function () {
+    var cores = navigator.hardwareConcurrency || 4;
+    var mem = (navigator.deviceMemory || 4);
+    var saveData = navigator.connection && navigator.connection.saveData === true;
+    var coarse = window.matchMedia('(pointer: coarse)').matches;
+    if (saveData || cores <= 2 || mem <= 2) return 'low';
+    if (coarse || window.innerWidth < 780 || cores <= 4 || mem <= 4) return 'mid';
+    return 'high';
+  })();
+  document.body.classList.add('perf-' + perfTier);
+
+  var numberFrom = function (value, fallback) {
+    var raw = String(value == null ? '' : value).trim();
+    if (!raw || /\{\{[^}]+\}\}/.test(raw)) return fallback;
+    var match = raw.match(/-?\d+(?:\.\d+)?/);
+    if (!match) return fallback;
+    var parsed = Number(match[0]);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  };
+  var clampScore = function (value) {
+    var parsed = numberFrom(value, null);
+    return parsed == null ? null : Math.max(0, Math.min(100, parsed));
+  };
+
+  /* ============= Safe preview for unresolved template placeholders ============= */
+  (function prepareTemplatePreview() {
+    var rowSlots = new Set(['能力项明细行', '差距分析行', '预评实评对比行', '发展建议行']);
+    var friendly = {
+      '员工姓名': '待评估人才',
+      '目标岗位': '目标岗位',
+      '当前岗位': '当前岗位',
+      '员工工号': '—',
+      '评估日期': '—',
+      '流程完成阶段': '待生成',
+      '综合结论建议': '待评估',
+      '综合结论简述': '等待证据汇总'
+    };
+    var textNodes = [];
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (node) {
+        var parent = node.parentElement;
+        if (!parent || parent.closest('script, style, noscript, template')) return NodeFilter.FILTER_REJECT;
+        return /\{\{[^{}]+\}\}/.test(node.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    while (walker.nextNode()) textNodes.push(walker.currentNode);
+    textNodes.forEach(function (node) {
+      var raw = String(node.nodeValue || '');
+      var exact = raw.trim().match(/^\{\{([^{}]+)\}\}$/);
+      var name = exact && exact[1].trim();
+      if (name && rowSlots.has(name)) {
+        if (node.parentNode) node.parentNode.removeChild(node);
+        return;
+      }
+      if (name === '场景问题与反馈卡' || name === 'HR干预留痕内容') {
+        var block = document.createElement('div');
+        block.className = 'template-empty-block';
+        block.textContent = name === '场景问题与反馈卡' ? '当前尚无场景问题与反馈数据。' : '当前无人工调整记录。';
+        var host = node.parentElement;
+        if (name === 'HR干预留痕内容' && host && host.id === 'hrInterventionSource') {
+          host.textContent = '';
+          host.appendChild(block);
+        } else if (node.parentNode) node.parentNode.replaceChild(block, node);
+        return;
+      }
+      if (name === '重点关注项' && node.parentElement && node.parentElement.tagName === 'UL') {
+        var item = document.createElement('li');
+        item.textContent = '等待证据汇总后生成。';
+        node.parentElement.replaceChild(item, node);
+        return;
+      }
+      node.nodeValue = raw.replace(/\{\{([^{}]+)\}\}/g, function (_, key) {
+        key = key.trim();
+        return Object.prototype.hasOwnProperty.call(friendly, key) ? friendly[key] : '—';
+      });
+    });
+
+    [
+      ['abilityDetailTable', 5, '等待专业能力数据生成'],
+      ['gapSourceTable', 6, '等待差距数据生成'],
+      ['scenarioDeltaTable', 4, '等待场景反馈数据生成'],
+      ['developmentTable', 5, '等待发展建议生成']
+    ].forEach(function (config) {
+      var table = document.getElementById(config[0]);
+      var tbody = table && table.tBodies[0];
+      if (!tbody || tbody.rows.length) return;
+      var row = tbody.insertRow();
+      row.className = 'template-empty-row';
+      var cell = row.insertCell();
+      cell.colSpan = config[1];
+      cell.textContent = config[2];
+    });
+    if (/\{\{[^{}]+\}\}/.test(document.title)) document.title = '人岗匹配多源评估报告 · 模板预览';
+  })();
+
+  /* ============= Wrap tables for horizontal scroll ============= */
+  document.querySelectorAll('table').forEach(function (table) {
+    if (table.parentElement && table.parentElement.classList.contains('table-wrap')) return;
+    var wrap = document.createElement('div');
+    wrap.className = 'table-wrap';
+    wrap.setAttribute('role', 'region');
+    wrap.setAttribute('tabindex', '0');
+    var heading = table.previousElementSibling;
+    while (heading && !/^H[2-4]$/.test(heading.tagName)) heading = heading.previousElementSibling;
+    var tableLabel = table.getAttribute('aria-label') || (heading && heading.textContent.trim()) || '报告数据表格';
+    wrap.setAttribute('aria-label', tableLabel + '（可横向滚动）');
+    table.parentNode.insertBefore(wrap, table);
+    wrap.appendChild(table);
+    table.querySelectorAll('thead th').forEach(function (th) { th.setAttribute('scope', 'col'); });
+  });
+
+  /* ============= Score bars ============= */
+  document.querySelectorAll('.score-bar').forEach(function (item) {
+    var score = clampScore(item.querySelector('.score-number') && item.querySelector('.score-number').textContent);
+    if (score == null) return;
+    var fill = item.querySelector('.fill');
+    if (fill) fill.style.setProperty('--bar-scale', String(score / 100));
+    item.setAttribute('role', 'meter');
+    item.setAttribute('aria-valuemin', '0');
+    item.setAttribute('aria-valuemax', '100');
+    item.setAttribute('aria-valuenow', String(score));
+  });
+
+  /* ============= Match score: animated counter ============= */
+  var matchScoreText = document.getElementById('matchScoreText');
+  var finalScore = clampScore(matchScoreText && matchScoreText.textContent);
+  function startScoreCounter() {
+    if (scoreCounterStarted || !matchScoreText || finalScore == null || motionOff || window.innerWidth <= 480) return;
+    scoreCounterStarted = true;
+    var started = performance.now();
+    var duration = 1500;
+    var decimals = (String(matchScoreText.textContent).split('.')[1] || '').length;
+    var counterFinished = false;
+    var finishCounter = function () {
+      if (counterFinished) return;
+      counterFinished = true;
+      matchScoreText.textContent = finalScore.toFixed(Math.min(decimals, 2));
+    };
+    var counterFallback = window.setTimeout(finishCounter, duration + 250);
+    var countScore = function (now) {
+      if (counterFinished) return;
+      var progress = Math.max(0, Math.min(1, (now - started) / duration));
+      if (progress <= 0) { requestAnimationFrame(countScore); return; }
+      var eased = 1 - Math.pow(1 - progress, 4);
+      matchScoreText.textContent = (finalScore * eased).toFixed(Math.min(decimals, 2));
+      if (progress < 1) requestAnimationFrame(countScore);
+      else { window.clearTimeout(counterFallback); finishCounter(); }
+    };
+    requestAnimationFrame(countScore);
+  }
+  window.addEventListener('intro:complete', startScoreCounter, { once: true });
+
+  /* ============= Nine-box: highlight active cell + click hint ============= */
+  var gridIndex = String((document.querySelector('.ninebox-index') || {}).textContent || '').match(/[1-9]/);
+  if (gridIndex) {
+    var activeGrid = document.querySelector('[data-grid="' + gridIndex[0] + '"]');
+    if (activeGrid) {
+      activeGrid.classList.add('active');
+      activeGrid.setAttribute('aria-current', 'true');
+    }
+  }
+  function positionNineboxMarker() {
+    if (!activeGrid) return;
+    var marker = document.getElementById('nineboxMarker');
+    var grid = document.getElementById('nineboxGrid');
+    if (!marker || !grid) return;
+    marker.style.left = String(activeGrid.offsetLeft + activeGrid.offsetWidth / 2) + 'px';
+    marker.style.top = String(activeGrid.offsetTop + activeGrid.offsetHeight / 2) + 'px';
+  }
+  window.addEventListener('resize', positionNineboxMarker);
+  document.querySelectorAll('.ninebox-cell').forEach(function (cell) {
+    cell.addEventListener('click', function () {
+      var existing = document.getElementById('nineboxHint');
+      if (existing) existing.remove();
+      var hint = document.createElement('div');
+      hint.id = 'nineboxHint';
+      hint.className = 'ninebox-hint';
+      hint.setAttribute('role', 'status');
+      var def = {
+        '1': '补充证据：两个维度的可见证据均有限，宜核对目标、资源与材料完整性。',
+        '2': '稳定贡献：当前贡献有记录，跨场景证据有限。',
+        '3': '深化专长：当前成果证据充分，拓展证据有限。',
+        '4': '支持转化：有学习或迁移信号，当前绩效证据有限。',
+        '5': '稳定发展：绩效与潜力两个维度均有一定证据。',
+        '6': '拓展挑战：当前成果充分，并有部分拓展证据。',
+        '7': '发展观察：迁移与学习证据较强，当前绩效证据有限。',
+        '8': '成长骨干：稳定贡献与成长证据较充分。',
+        '9': '持续拓展：绩效与潜力两个维度均有多源、持续证据。'
+      }[cell.getAttribute('data-grid')];
+      hint.textContent = '定义参考：' + def;
+      var panel = document.getElementById('nineboxGrid').parentElement;
+      panel.appendChild(hint);
+    });
+  });
+
+  /* ============= Reveal on scroll ============= */
+  var reveals = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window && !motionOff) {
+    var revealObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in-view');
+          if (entry.target.id === 'ninebox') window.setTimeout(positionNineboxMarker, motionOff ? 0 : 620);
+          revealObserver.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -6% 0px' });
+    reveals.forEach(function (item) { revealObserver.observe(item); });
+  } else {
+    reveals.forEach(function (item) { item.classList.add('in-view'); });
+    positionNineboxMarker();
+  }
+
+  /* ============= Mouse parallax ============= */
+  var pointerFrame = 0;
+  var pointerX = window.innerWidth / 2;
+  var pointerY = window.innerHeight * .3;
+  document.addEventListener('pointermove', function (event) {
+    if (motionOff || perfTier !== 'high') return;
+    pointerX = event.clientX;
+    pointerY = event.clientY;
+    if (pointerFrame) return;
+    pointerFrame = requestAnimationFrame(function () {
+      pointerFrame = 0;
+      document.documentElement.style.setProperty('--mouse-x', String(pointerX) + 'px');
+      document.documentElement.style.setProperty('--mouse-y', String(pointerY) + 'px');
+      fieldController.setPointer(pointerX / Math.max(1, window.innerWidth), pointerY / Math.max(1, window.innerHeight));
+    });
+  }, { passive: true });
+
+  /* ============= Background field canvas ============= */
+  (function initField() {
+    var canvas = document.getElementById('fieldCanvas');
+    if (!canvas) return;
+    var ctx = canvas.getContext('2d');
+    var nodes = [];
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var lastFrame = 0;
+    var frameInterval = 1000 / (perfTier === 'high' ? 30 : 24);
+    var running = false;
+    var rafId = 0;
+    var pointer = { x: .5, y: .3 };
+    var particleCount = perfTier === 'high' ? 18 : (perfTier === 'mid' ? 8 : 0);
+
+    function resize() {
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      canvas.style.width = window.innerWidth + 'px';
+      canvas.style.height = window.innerHeight + 'px';
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(dpr, dpr);
+      if (!running) drawFrame(performance.now(), false);
+    }
+    function spawn() {
+      return {
+        x: Math.random() * window.innerWidth,
+        y: Math.random() * window.innerHeight,
+        r: Math.random() * 1.4 + 0.5,
+        vx: (Math.random() - 0.5) * 0.18,
+        vy: (Math.random() - 0.5) * 0.18,
+        a: Math.random() * 0.35 + 0.1
+      };
+    }
+    for (var i = 0; i < particleCount; i++) nodes.push(spawn());
+    var anchorL = { x: 0.18, y: 0.42 };
+    var anchorR = { x: 0.82, y: 0.58 };
+    var capCount = perfTier === 'high' ? 5 : (perfTier === 'mid' ? 4 : 3);
+    var caps = [];
+    for (var c = 0; c < capCount; c++) {
+      var t = (c + 1) / (capCount + 1);
+      caps.push({
+        x: anchorL.x + (anchorR.x - anchorL.x) * t,
+        y: anchorL.y + (anchorR.y - anchorL.y) * t + (Math.sin(c * 1.4) * 0.06),
+        phase: Math.random() * Math.PI * 2,
+        r: 1.4 + Math.random() * 0.8
+      });
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    var visible = !document.hidden;
+    document.addEventListener('visibilitychange', function () {
+      visible = !document.hidden;
+      if (!visible && rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      if (visible && running && !rafId) { lastFrame = 0; rafId = requestAnimationFrame(loop); }
+    });
+
+    var chapterPulse = 0;
+    window.addEventListener('section:enter', function () { chapterPulse = 1; });
+
+    function drawFrame(now, animate) {
+      lastFrame = now;
+      var w = window.innerWidth, h = window.innerHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      var lx = anchorL.x * w, ly = anchorL.y * h;
+      var rx = anchorR.x * w, ry = anchorR.y * h;
+
+      ctx.strokeStyle = 'rgba(200,169,106,0.10)';
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      ctx.moveTo(lx, ly);
+      caps.forEach(function (cap) { ctx.lineTo(cap.x * w, cap.y * h); });
+      ctx.lineTo(rx, ry);
+      ctx.stroke();
+
+      var pulseAlpha = chapterPulse * 0.25;
+      if (chapterPulse > 0) chapterPulse = Math.max(0, chapterPulse - 0.04);
+
+      caps.forEach(function (cap) {
+        var depthX = perfTier === 'high' ? (pointer.x - .5) * 14 : 0;
+        var depthY = perfTier === 'high' ? (pointer.y - .5) * 10 : 0;
+        var drift = animate ? 4 : 0;
+        var px = cap.x * w + Math.sin(now * 0.0008 + cap.phase) * drift + depthX;
+        var py = cap.y * h + Math.cos(now * 0.0008 + cap.phase) * drift + depthY;
+        ctx.beginPath();
+        ctx.arc(px, py, cap.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(200,169,106,' + (0.35 + pulseAlpha) + ')';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(200,169,106,' + (0.08 + pulseAlpha * 0.5) + ')';
+        ctx.lineWidth = 0.4;
+        ctx.beginPath();
+        ctx.moveTo(lx, ly);
+        ctx.quadraticCurveTo(px, py, rx, ry);
+        ctx.stroke();
+      });
+
+      [anchorL, anchorR].forEach(function (a) {
+        ctx.beginPath();
+        ctx.arc(a.x * w, a.y * h, 3, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(200,169,106,0.5)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(a.x * w, a.y * h, 8, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(200,169,106,0.18)';
+        ctx.lineWidth = 0.6;
+        ctx.stroke();
+      });
+
+      nodes.forEach(function (p) {
+        if (animate) { p.x += p.vx; p.y += p.vy; }
+        if (p.x < -10) p.x = w + 10;
+        if (p.x > w + 10) p.x = -10;
+        if (p.y < -10) p.y = h + 10;
+        if (p.y > h + 10) p.y = -10;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(200,169,106,' + p.a + ')';
+        ctx.fill();
+      });
+    }
+
+    function loop(now) {
+      rafId = 0;
+      if (!running || !visible) return;
+      if (now - lastFrame >= frameInterval) drawFrame(now, true);
+      rafId = requestAnimationFrame(loop);
+    }
+    fieldController = {
+      setEnabled: function (enabled) {
+        running = Boolean(enabled) && perfTier !== 'low';
+        if (!running && rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        if (running && visible && !rafId) { lastFrame = 0; rafId = requestAnimationFrame(loop); }
+        if (!running) drawFrame(performance.now(), false);
+      },
+      drawStatic: function () { drawFrame(performance.now(), false); },
+      setPointer: function (x, y) { pointer.x = x; pointer.y = y; }
+    };
+    fieldController.setEnabled(!motionOff);
+  })();
+
+  /* ============= Hero relationship SVG: cap nodes from real data ============= */
+  (function drawRelation() {
+    var capGroup = document.getElementById('rCapNodes');
+    var lineGroup = document.getElementById('rCapLines');
+    if (!capGroup || !lineGroup) return;
+    var dimRows = Array.from(document.querySelectorAll('[data-chart-source="dimension-summary"] tbody tr')).slice(0, 4);
+    if (!dimRows.length) return;
+    var capFrag = document.createDocumentFragment();
+    var lineFrag = document.createDocumentFragment();
+    var sx = 40, sy = 110, ex = 560, ey = 110;
+    dimRows.forEach(function (row, i) {
+      var t = (i + 1) / (dimRows.length + 1);
+      var cx = sx + (ex - sx) * t;
+      var cy = sy + (Math.sin(i * 1.3) * 36);
+      var score = clampScore((row.querySelector('.score-number') || {}).textContent);
+      if (score == null) return;
+      var r = 3 + (score / 100) * 4;
+      var circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      circle.setAttribute('class', 'relation-node');
+      circle.style.transitionDelay = String(140 + i * 90) + 'ms';
+      circle.setAttribute('cx', cx);
+      circle.setAttribute('cy', cy);
+      circle.setAttribute('r', String(r));
+      circle.setAttribute('fill', 'var(--accent)');
+      circle.setAttribute('fill-opacity', String(0.3 + score / 200));
+      capFrag.appendChild(circle);
+      var label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      label.setAttribute('class', 'relation-label');
+      label.style.transitionDelay = String(190 + i * 90) + 'ms';
+      label.setAttribute('x', String(cx));
+      label.setAttribute('y', String(cy - r - 6));
+      label.setAttribute('fill', 'var(--text-faint)');
+      label.setAttribute('font-family', 'ui-monospace, monospace');
+      label.setAttribute('font-size', '8');
+      label.setAttribute('text-anchor', 'middle');
+      label.textContent = String(score);
+      capFrag.appendChild(label);
+      var line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      line.setAttribute('class', 'relation-edge');
+      line.style.transitionDelay = String(90 + i * 80) + 'ms';
+      line.setAttribute('d', 'M' + sx + ',' + sy + ' Q' + cx + ',' + (cy - 20) + ' ' + cx + ',' + cy);
+      line.setAttribute('fill', 'none');
+      line.setAttribute('stroke', 'var(--accent)');
+      line.setAttribute('stroke-opacity', '0.25');
+      line.setAttribute('stroke-width', '0.6');
+      line.setAttribute('stroke-dasharray', '2 3');
+      lineFrag.appendChild(line);
+      var line2 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      line2.setAttribute('class', 'relation-edge');
+      line2.style.transitionDelay = String(170 + i * 80) + 'ms';
+      line2.setAttribute('d', 'M' + cx + ',' + cy + ' Q' + cx + ',' + (cy + 20) + ' ' + ex + ',' + ey);
+      line2.setAttribute('fill', 'none');
+      line2.setAttribute('stroke', 'var(--accent)');
+      line2.setAttribute('stroke-opacity', '0.25');
+      line2.setAttribute('stroke-width', '0.6');
+      line2.setAttribute('stroke-dasharray', '2 3');
+      lineFrag.appendChild(line2);
+    });
+    capGroup.appendChild(capFrag);
+    lineGroup.appendChild(lineFrag);
+  })();
+
+  /* ============= Cinematic intro ============= */
+  (function initIntro() {
+    var intro = document.getElementById('intro');
+    if (!intro) { startScoreCounter(); return; }
+    if (reduceMotion || motionOff) {
+      intro.classList.add('done');
+      document.documentElement.classList.remove('intro-ready');
+      startScoreCounter();
+      return;
+    }
+    try {
+      if (sessionStorage.getItem('tr_intro_seen') === '1') {
+        intro.classList.add('done');
+        document.documentElement.classList.remove('intro-ready');
+        startScoreCounter();
+        return;
+      }
+    } catch (e) {}
+    if (!document.documentElement.classList.contains('intro-ready')) {
+      intro.classList.add('done');
+      startScoreCounter();
+      return;
+    }
+
+    document.body.classList.add('intro-playing');
+
+    var skipBtn = document.getElementById('introSkip');
+    var talentLabel = document.getElementById('introTalentLabel');
+    var roleLabel = document.getElementById('introRoleLabel');
+    var scoreLabel = document.getElementById('introScoreLabel');
+    var scan = document.getElementById('introScan');
+    var capsGroup = document.getElementById('introCaps');
+    var talent = document.getElementById('introTalent');
+    var role = document.getElementById('introRole');
+    var scoreNode = document.getElementById('introScore');
+    var connect1 = document.getElementById('introConnect1');
+    var connect2 = document.getElementById('introConnect2');
+
+    var dimRows = Array.from(document.querySelectorAll('[data-chart-source="dimension-summary"] tbody tr')).slice(0, 4);
+    var capNodes = [];
+    if (dimRows.length) {
+      dimRows.forEach(function (row, i) {
+        var t = (i + 1) / (dimRows.length + 1);
+        var cx = 120 + (840 - 120) * t;
+        var cy = 210 + Math.sin(i * 1.3) * 40;
+        var score = clampScore((row.querySelector('.score-number') || {}).textContent);
+        if (score == null) return;
+        var r = 3 + (score / 100) * 4;
+        var c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('class', 'cap-node');
+        c.setAttribute('cx', String(cx));
+        c.setAttribute('cy', String(cy));
+        c.setAttribute('r', String(r));
+        c.setAttribute('fill-opacity', '0');
+        capsGroup.appendChild(c);
+        var line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('class', 'cap-line');
+        line.setAttribute('x1', String(cx));
+        line.setAttribute('y1', String(cy));
+        line.setAttribute('x2', String(cx));
+        line.setAttribute('y2', String(cy));
+        line.setAttribute('opacity', '0');
+        capsGroup.appendChild(line);
+        capNodes.push({ el: c, cx: cx, cy: cy, line: line });
+      });
+    } else {
+      for (var i = 1; i <= 4; i++) {
+        var cx = 120 + (840 - 120) * (i / 5);
+        var cy = 210 + Math.sin(i * 1.3) * 40;
+        var c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('class', 'cap-node');
+        c.setAttribute('cx', String(cx));
+        c.setAttribute('cy', String(cy));
+        c.setAttribute('r', '4');
+        c.setAttribute('fill-opacity', '0');
+        capsGroup.appendChild(c);
+        capNodes.push({ el: c, cx: cx, cy: cy, line: null });
+      }
+    }
+
+    var introRaf = 0;
+    var introTimer = 0;
+    var finished = false;
+    var cleanup = function () {
+      if (finished) return;
+      finished = true;
+      if (introRaf) cancelAnimationFrame(introRaf);
+      if (introTimer) clearTimeout(introTimer);
+      if (window.__introFailSafe) clearTimeout(window.__introFailSafe);
+      document.removeEventListener('keydown', onIntroKey);
+      intro.classList.add('done');
+      window.setTimeout(function () { document.documentElement.classList.remove('intro-ready'); }, 580);
+      document.body.classList.remove('intro-playing');
+      intro.setAttribute('aria-hidden', 'true');
+      try { sessionStorage.setItem('tr_intro_seen', '1'); } catch (e) {}
+      window.dispatchEvent(new CustomEvent('intro:complete'));
+    };
+
+    if (skipBtn) skipBtn.addEventListener('click', cleanup);
+    var onIntroKey = function (event) {
+      if (event.key === 'Escape') { document.removeEventListener('keydown', onIntroKey); cleanup(); }
+    };
+    document.addEventListener('keydown', onIntroKey);
+
+    var phaseStart = performance.now();
+    var total = 2200;
+
+    function step(now) {
+      var t = (now - phaseStart) / total;
+      if (t >= 1) { cleanup(); return; }
+
+      var tr = Math.min(1, t / 0.2);
+      talent.setAttribute('r', String(3 + tr * 3));
+      talent.setAttribute('fill-opacity', String(tr));
+      role.setAttribute('r', String(3 + tr * 3));
+      role.setAttribute('fill-opacity', String(tr));
+      if (t > 0.05) { talentLabel.style.opacity = String(Math.min(1, (t - 0.05) / 0.2)); }
+      if (t > 0.1) { roleLabel.style.opacity = String(Math.min(1, (t - 0.1) / 0.2)); }
+
+      if (t > 0.25) {
+        var sp = Math.min(1, (t - 0.25) / 0.3);
+        scan.setAttribute('opacity', '0.8');
+        scan.setAttribute('x1', String(120 + sp * 720));
+        scan.setAttribute('x2', String(120 + sp * 720));
+      }
+
+      capNodes.forEach(function (cap, i) {
+        var start = 0.4 + (i / capNodes.length) * 0.35;
+        var cp = Math.max(0, Math.min(1, (t - start) / 0.18));
+        cap.el.setAttribute('fill-opacity', String(cp));
+        cap.el.setAttribute('r', String(3 + cp * 3));
+        if (cap.line) {
+          cap.line.setAttribute('y1', String(cap.cy - 40 * cp));
+          cap.line.setAttribute('y2', String(cap.cy + 40 * cp));
+          cap.line.setAttribute('opacity', String(cp));
+        }
+      });
+
+      if (t > 0.7) {
+        var cp1 = Math.min(1, (t - 0.7) / 0.2);
+        connect1.style.strokeDashoffset = String(1000 - cp1 * 1000);
+        connect2.style.strokeDashoffset = String(1000 - cp1 * 1000);
+      }
+
+      if (t > 0.85) {
+        var sp2 = Math.min(1, (t - 0.85) / 0.15);
+        scoreNode.setAttribute('r', String(2 + sp2 * 4));
+        scoreNode.setAttribute('fill-opacity', String(sp2));
+        scoreLabel.style.opacity = String(sp2);
+      }
+
+      introRaf = requestAnimationFrame(step);
+    }
+    introRaf = requestAnimationFrame(step);
+    introTimer = setTimeout(cleanup, total + 400);
+  })();
+
+  /* ============= Scroll progress + active nav ============= */
+  var navLinks = Array.from(document.querySelectorAll('.rail-nav a, .mobile-nav a'));
+  var sections = navLinks.map(function (link) { return document.querySelector(link.getAttribute('href')); }).filter(function (section) {
+    return section && getComputedStyle(section).display !== 'none';
+  });
+  navLinks.forEach(function (link) {
+    var target = document.querySelector(link.getAttribute('href'));
+    if (!target || getComputedStyle(target).display === 'none') link.hidden = true;
+  });
+  var lastActive = null;
+  var updateScrollState = function () {
+    var max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    var progress = Math.min(100, Math.max(0, window.scrollY / max * 100));
+    var progressBar = document.getElementById('scrollProgress');
+    if (progressBar) progressBar.style.width = String(progress) + '%';
+    var current = sections[0];
+    sections.forEach(function (section) { if (section.getBoundingClientRect().top <= window.innerHeight * .34) current = section; });
+    var activeChanged = current && current !== lastActive;
+    if (activeChanged) {
+      lastActive = current;
+      window.dispatchEvent(new CustomEvent('section:enter', { detail: current.id }));
+    }
+    navLinks.forEach(function (link) {
+      var active = current && link.getAttribute('href') === '#' + current.id;
+      link.classList.toggle('active', active);
+      if (active && activeChanged && link.closest('.mobile-nav')) link.scrollIntoView({ inline: 'center', block: 'nearest', behavior: motionOff ? 'auto' : 'smooth' });
+    });
+  };
+  updateScrollState();
+  window.addEventListener('scroll', updateScrollState, { passive: true });
+
+  /* ============= Toggles ============= */
+  var motionToggle = document.getElementById('motionToggle');
+  if (motionToggle) {
+    document.body.classList.toggle('motion-off', motionOff);
+    motionToggle.setAttribute('aria-pressed', String(!motionOff));
+    motionToggle.addEventListener('click', function () {
+      motionOff = !motionOff;
+      document.body.classList.toggle('motion-off', motionOff);
+      motionToggle.setAttribute('aria-pressed', String(!motionOff));
+      fieldController.setEnabled(!motionOff);
+      chartRegistry.forEach(function (chart) { chart.options.animation = motionOff ? false : { duration: 700, easing: 'easeOutQuart' }; chart.update('none'); });
+      if (!motionOff) {
+        document.querySelectorAll('.reveal').forEach(function (item) { item.classList.add('in-view'); });
+        startScoreCounter();
+      }
+    });
+  }
+  var themeToggle = document.getElementById('themeToggle');
+  if (themeToggle) {
+    themeToggle.addEventListener('click', function () {
+      var isPaper = document.body.classList.toggle('theme-paper');
+      themeToggle.querySelector('span').textContent = isPaper ? 'DARK' : 'PAPER';
+      rebuildCharts();
+      fieldController.drawStatic();
+    });
+  }
+  var printBtn = document.getElementById('printBtn');
+  if (printBtn) printBtn.addEventListener('click', function () { window.print(); });
+
+  /* ============= Charts ============= */
+  function setChartError(id) {
+    var canvas = document.getElementById(id);
+    var box = canvas && canvas.closest('.chart-box, .chart-full');
+    if (box) box.classList.add('chart-error');
+  }
+
+  function createChart(id, config) {
+    var canvas = document.getElementById(id);
+    if (!canvas || typeof window.Chart === 'undefined') { setChartError(id); return null; }
+    var values = (config.data && config.data.datasets || []).reduce(function (all, set) { return all.concat(set.data || []); }, []);
+    var hasData = values.some(function (value) {
+      if (Number.isFinite(value)) return true;
+      return value && typeof value === 'object' && Number.isFinite(value.x) && Number.isFinite(value.y);
+    });
+    if (!hasData) { setChartError(id); return null; }
+    try {
+      var box = canvas.closest('.chart-box, .chart-full');
+      if (box) box.classList.remove('chart-error');
+      var chart = new Chart(canvas.getContext('2d'), config);
+      chartRegistry.push(chart);
+      return chart;
+    } catch (error) {
+      setChartError(id);
+      return null;
+    }
+  }
+
+  function chartOptions(extra) {
+    var paper = document.body.classList.contains('theme-paper');
+    var base = {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: motionOff ? false : { duration: 1200, easing: 'easeOutQuart' },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: paper ? '#FFFDF7' : '#14120E',
+          titleColor: getCssVar('--accent-bright') || '#E6C77A',
+          bodyColor: getCssVar('--text') || '#E9E1D2',
+          padding: 12,
+          cornerRadius: 0,
+          displayColors: false,
+          borderColor: getCssVar('--border-strong') || 'rgba(200,169,106,0.3)',
+          borderWidth: 1,
+          titleFont: { family: 'ui-monospace, monospace', size: 11, weight: '700' },
+          bodyFont: { family: 'ui-sans-serif', size: 12 }
+        }
+      }
+    };
+    function merge(target, source) {
+      Object.keys(source || {}).forEach(function (key) {
+        if (source[key] && typeof source[key] === 'object' && !Array.isArray(source[key])) {
+          target[key] = merge(target[key] && typeof target[key] === 'object' ? target[key] : {}, source[key]);
+        } else target[key] = source[key];
+      });
+      return target;
+    }
+    return merge(base, extra || {});
+  }
+
+  function getCssVar(name) {
+    return getComputedStyle(document.body).getPropertyValue(name).trim();
+  }
+
+  var chartsInitialized = false;
+  function initCharts() {
+    if (chartsInitialized) return;
+    chartsInitialized = true;
+    if (typeof window.Chart === 'undefined') {
+      ['chartWeightPie','chartCapDoughnut','chartDimBar','chartCompareBar','chartGapDumbbell','chartScenarioDelta','chartHrTrace','chartGateTrajectory'].forEach(setChartError);
+      return;
+    }
+
+    var accent = getCssVar('--accent') || '#C8A96A';
+    var accentBright = getCssVar('--accent-bright') || '#E6C77A';
+    var risk = getCssVar('--risk') || '#B96845';
+    var neutral = getCssVar('--neutral') || '#78938A';
+    var textDim = getCssVar('--text-dim') || '#A79F91';
+    var textFaint = getCssVar('--text-faint') || '#756F65';
+    var bgDeep = getCssVar('--bg-deep') || '#0E0D0A';
+    var hairline = getCssVar('--hairline') || 'rgba(233,225,210,0.08)';
+
+    var dimensionRows = Array.from(document.querySelectorAll('[data-chart-source="dimension-summary"] tbody tr')).slice(0, 4);
+    var dimensionLabels = dimensionRows.map(function (row) { return (row.cells[0] || {}).textContent.trim(); });
+    var dimensionWeights = dimensionRows.map(function (row) { return clampScore((row.cells[1] || {}).textContent); });
+    var dimensionScores = dimensionRows.map(function (row) { return clampScore((row.querySelector('.score-number') || {}).textContent); });
+    var abilityRows = Array.from(document.querySelectorAll('[data-chart-source="ability-detail"] tbody tr'));
+    var abilityKinds = ['具备达标','具备待验证','部分具备','未体现'];
+    var palette = [accent, neutral, accentBright, risk];
+
+    createChart('chartWeightPie', {
+      type: 'bar',
+      data: {
+        labels: ['权重'],
+        datasets: dimensionLabels.map(function (label, i) {
+          return { label: label, data: [dimensionWeights[i]], backgroundColor: palette[i % palette.length], borderWidth: 0, barThickness: 60, categoryPercentage: 1 };
+        })
+      },
+      options: chartOptions({
+        indexAxis: 'y',
+        scales: {
+          x: { stacked: true, min: 0, max: 100, grid: { color: hairline }, ticks: { color: textFaint, font: { size: 10, family: 'ui-monospace, monospace' }, callback: function (v) { return v + '%'; } } },
+          y: { stacked: true, grid: { display: false }, ticks: { display: false } }
+        },
+        plugins: {
+          legend: { display: true, position: 'bottom', labels: { color: textDim, font: { size: 10, family: 'ui-monospace, monospace' }, usePointStyle: true, pointStyle: 'rectRounded', padding: 10 } },
+          tooltip: { callbacks: { label: function (ctx) { return ctx.dataset.label + ': ' + ctx.raw + '%'; } } }
+        }
+      })
+    });
+
+    var abilityPoints = abilityRows.map(function (row, index) {
+      var score = clampScore((row.cells[4] || {}).textContent);
+      var statusCode = row.getAttribute('data-status');
+      var statusLabels = { met: '具备达标', verify: '具备待验证', partial: '部分具备', missing: '未体现' };
+      if (score == null || !statusLabels[statusCode]) return null;
+      return {
+        x: index + 1,
+        y: score,
+        r: 6 + Math.min(6, Math.abs(score - 50) / 12),
+        label: String((row.cells[0] || {}).textContent || ('能力项' + (index + 1))).trim(),
+        evidence: String((row.cells[2] || {}).textContent || '').trim(),
+        status: statusLabels[statusCode],
+        statusCode: statusCode
+      };
+    }).filter(Boolean);
+    var abilityColors = abilityPoints.map(function (point) {
+      if (point.statusCode === 'missing') return risk;
+      if (point.statusCode === 'partial') return accent;
+      if (point.statusCode === 'verify') return accentBright;
+      return neutral;
+    });
+    createChart('chartCapDoughnut', {
+      type: 'bubble',
+      data: { datasets: [{ label: '能力证据节点', data: abilityPoints, backgroundColor: abilityColors, borderColor: bgDeep, borderWidth: 2 }] },
+      options: chartOptions({
+        scales: {
+          x: { min: .35, max: Math.max(1.65, abilityPoints.length + .65), grid: { display: false }, ticks: { color: textFaint, stepSize: 1, font: { size: 9 }, callback: function (value) { var p = abilityPoints[value - 1]; return p ? p.label.slice(0, 6) : ''; } } },
+          y: { min: 0, max: 100, grid: { color: hairline }, ticks: { color: textFaint, font: { size: 10, family: 'ui-monospace, monospace' } } }
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: {
+            title: function (items) { return items[0] && items[0].raw.label; },
+            label: function (ctx) { return '得分 ' + ctx.raw.y + ' · ' + ctx.raw.status; },
+            afterLabel: function (ctx) { return ctx.raw.evidence ? '证据：' + ctx.raw.evidence.slice(0, 42) : ''; }
+          } }
+        }
+      })
+    });
+
+    var thresholdCell = document.querySelector('[data-chart-source="gate-decision"] tbody tr:first-child td:nth-child(3)');
+    var threshold = clampScore(thresholdCell && thresholdCell.textContent);
+    var thresholdPlugin = {
+      id: 'thresholdLineDim',
+      afterDraw: function (chart) {
+        if (threshold == null || !chart.scales.x || !chart.scales.y) return;
+        var x = chart.scales.x.getPixelForValue(threshold);
+        var ctx2 = chart.ctx;
+        ctx2.save();
+        ctx2.strokeStyle = risk;
+        ctx2.lineWidth = 1;
+        ctx2.setLineDash([5, 4]);
+        ctx2.beginPath();
+        ctx2.moveTo(x, chart.scales.y.top);
+        ctx2.lineTo(x, chart.scales.y.bottom);
+        ctx2.stroke();
+        ctx2.fillStyle = risk;
+        ctx2.font = '700 10px ui-monospace, monospace';
+        ctx2.textAlign = 'left';
+        ctx2.fillText('参考线 ' + threshold, x + 4, chart.scales.y.top + 12);
+        ctx2.restore();
+      }
+    };
+    createChart('chartDimBar', {
+      type: 'bar',
+      data: { labels: dimensionLabels, datasets: [{ label: '维度得分', data: dimensionScores, backgroundColor: dimensionScores.map(function (s) { return s == null ? hairline : (threshold == null ? accent : (s >= threshold ? neutral : (s >= threshold * 0.75 ? accent : risk))); }), borderRadius: 0, barThickness: window.innerWidth < 600 ? 18 : 22 }] },
+      options: chartOptions({
+        indexAxis: 'y',
+        scales: {
+          x: { min: 0, max: 100, grid: { color: hairline }, ticks: { color: textFaint, font: { size: 10, family: 'ui-monospace, monospace' } } },
+          y: { grid: { display: false }, ticks: { color: textDim, font: { size: 11, weight: '600' } } }
+        },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (ctx) { return '得分 ' + ctx.raw + ' / 100'; } } } }
+      }),
+      plugins: [thresholdPlugin]
+    });
+
+    var compareBox = document.getElementById('boxCompareChart');
+    var scenarioScoreNode = document.querySelector('#scenario .metric-row .metric-value.accent');
+    if (compareBox && !compareBox.classList.contains('is-hidden') && scenarioScoreNode && finalScore != null) {
+      var scenarioScore = clampScore(scenarioScoreNode.textContent);
+      if (scenarioScore == null) { setChartError('chartCompareBar'); }
+      else {
+      var deltaPlugin = {
+        id: 'deltaLabel',
+        afterDatasetsDraw: function (chart) {
+          var ctx2 = chart.ctx;
+          var meta0 = chart.getDatasetMeta(0).data[0];
+          var meta1 = chart.getDatasetMeta(1).data[0];
+          if (!meta0 || !meta1) return;
+          var diff = scenarioScore - finalScore;
+          ctx2.save();
+          ctx2.fillStyle = diff >= 0 ? neutral : risk;
+          ctx2.font = '700 12px ui-monospace, monospace';
+          ctx2.textAlign = 'left';
+          ctx2.fillText((diff >= 0 ? '+' : '') + diff.toFixed(2), Math.max(meta0.x, meta1.x) + 8, (meta0.y + meta1.y) / 2 + 4);
+          ctx2.restore();
+        }
+      };
+      createChart('chartCompareBar', {
+        type: 'bar',
+        data: { labels: ['阶段得分'], datasets: [
+          { label: '材料匹配度', data: [finalScore], backgroundColor: neutral, borderRadius: 0, barThickness: 22 },
+          { label: '场景验证', data: [scenarioScore], backgroundColor: accent, borderRadius: 0, barThickness: 22 }
+        ] },
+        options: chartOptions({
+          indexAxis: 'y',
+          scales: {
+            x: { min: 0, max: 100, grid: { color: hairline }, ticks: { color: textFaint, font: { size: 10, family: 'ui-monospace, monospace' } } },
+            y: { grid: { display: false }, ticks: { color: textDim } }
+          },
+          plugins: { legend: { display: true, position: 'bottom', labels: { color: textDim, font: { size: 10, family: 'ui-monospace, monospace' }, usePointStyle: true, pointStyle: 'rectRounded', padding: 10 } } }
+        }),
+        plugins: [deltaPlugin]
+      });
+      }
+    } else {
+      setChartError('chartCompareBar');
+    }
+
+    function normalizedCellScore(value) {
+      var raw = String(value || '').trim();
+      return /^\d{1,3}(?:\.\d+)?\s*(?:分|%)?$/.test(raw) ? clampScore(raw) : null;
+    }
+    var gapRows = Array.from(document.querySelectorAll('[data-chart-source="gap-analysis"] tbody tr'));
+    var gapEntries = gapRows.map(function (row) {
+      var required = clampScore(row.getAttribute('data-required'));
+      var current = clampScore(row.getAttribute('data-current'));
+      if (required == null) required = normalizedCellScore((row.cells[2] || {}).textContent);
+      if (current == null) current = normalizedCellScore((row.cells[3] || {}).textContent);
+      if (required == null || current == null) return null;
+      return { label: (row.cells[1] || {}).textContent.trim(), required: required, current: current };
+    }).filter(Boolean);
+    var gapLabels = gapEntries.map(function (entry) { return entry.label; });
+    var gapRequired = gapEntries.map(function (entry) { return entry.required; });
+    var gapValues = gapEntries.map(function (entry) { return entry.current; });
+    if (gapLabels.length) {
+      var dumbbellConnector = {
+        id: 'dumbbellConnector',
+        beforeDatasetsDraw: function (chart) {
+          var reqMeta = chart.getDatasetMeta(0).data;
+          var nowMeta = chart.getDatasetMeta(1).data;
+          var ctx2 = chart.ctx;
+          ctx2.save();
+          ctx2.strokeStyle = getCssVar('--border-strong') || 'rgba(200,169,106,.35)';
+          ctx2.lineWidth = 2;
+          reqMeta.forEach(function (point, index) {
+            if (!point || !nowMeta[index]) return;
+            ctx2.beginPath(); ctx2.moveTo(point.x, point.y); ctx2.lineTo(nowMeta[index].x, nowMeta[index].y); ctx2.stroke();
+          });
+          ctx2.restore();
+        }
+      };
+      createChart('chartGapDumbbell', {
+        type: 'line',
+        data: {
+          labels: gapLabels,
+          datasets: [
+            { label: '岗位要求', data: gapRequired, borderColor: 'transparent', backgroundColor: accent, pointRadius: 6, pointHoverRadius: 8, showLine: false },
+            { label: '员工现状', data: gapValues, borderColor: 'transparent', backgroundColor: risk, pointRadius: 6, pointHoverRadius: 8, showLine: false }
+          ]
+        },
+        options: chartOptions({
+          indexAxis: 'y',
+          scales: {
+            x: { min: 0, max: 100, grid: { color: hairline }, ticks: { color: textFaint, font: { size: 10, family: 'ui-monospace, monospace' } } },
+            y: { grid: { display: false }, ticks: { color: textDim, font: { size: 10 } } }
+          },
+          plugins: { legend: { display: true, position: 'bottom', labels: { color: textDim, font: { size: 10, family: 'ui-monospace, monospace' }, usePointStyle: true, pointStyle: 'rectRounded', padding: 10 } } }
+        }),
+        plugins: [dumbbellConnector]
+      });
+    } else {
+      setChartError('chartGapDumbbell');
+    }
+
+    var deltaTable = document.querySelector('[data-chart-source="scenario-delta"]');
+    var deltaRows = deltaTable ? Array.from(deltaTable.querySelectorAll('tbody tr')) : [];
+    var scenarioEntries = deltaRows.map(function (row) {
+      var m = String((row.cells[1] || {}).textContent || '').match(/(\d+)\s*[-–]\s*(\d+)/);
+      var actual = clampScore((row.cells[2] || {}).textContent);
+      if (!m || actual == null) return null;
+      return { label: (row.cells[0] || {}).textContent.trim(), range: [clampScore(m[1]), clampScore(m[2])], actual: actual };
+    }).filter(Boolean);
+    var scenarioLabels = scenarioEntries.map(function (entry) { return entry.label; });
+    var scenarioActual = scenarioEntries.map(function (entry) { return entry.actual; });
+    var scenarioRange = scenarioEntries.map(function (entry) { return entry.range; });
+    if (scenarioLabels.length) {
+      createChart('chartScenarioDelta', {
+        type: 'bar',
+        data: {
+          labels: scenarioLabels,
+          datasets: [
+            { label: '预估区间下限', data: scenarioRange.map(function (r) { return r[0]; }), backgroundColor: 'transparent', borderColor: 'transparent', stack: 'range', barThickness: 30 },
+            { label: '预估区间宽度', data: scenarioRange.map(function (r) { return r[1] - r[0]; }), backgroundColor: 'rgba(200,169,106,0.32)', stack: 'range', barThickness: 30 },
+            { label: '实际得分', data: scenarioActual, type: 'line', borderColor: risk, backgroundColor: risk, pointRadius: 6, pointHoverRadius: 8, borderWidth: 0, fill: false, showLine: false }
+          ]
+        },
+        options: chartOptions({
+          scales: {
+            y: { min: 0, max: 100, grid: { color: hairline }, ticks: { color: textFaint, font: { size: 10, family: 'ui-monospace, monospace' } } },
+            x: { grid: { display: false }, ticks: { color: textDim, font: { size: 11 } } }
+          },
+          plugins: { legend: { display: true, position: 'bottom', labels: { color: textDim, font: { size: 10, family: 'ui-monospace, monospace' }, usePointStyle: true, pointStyle: 'rectRounded', padding: 10 } } }
+        })
+      });
+    } else {
+      setChartError('chartScenarioDelta');
+    }
+
+    var hrRoot = document.querySelector('[data-chart-source="hr-intervention"]');
+    var hrTable = hrRoot && hrRoot.querySelector('table');
+    var hrHeaders = hrTable ? Array.from(hrTable.querySelectorAll('thead th')).map(function (th) { return th.textContent.trim(); }) : [];
+    var beforeIndex = hrHeaders.findIndex(function (text) { return text.indexOf('模型初评') >= 0 || text.indexOf('修改前') >= 0; });
+    var afterIndex = hrHeaders.findIndex(function (text) { return text.indexOf('HR修改') >= 0 || text.indexOf('修改后') >= 0 || text.indexOf('最终评分') >= 0; });
+    var labelIndex = hrHeaders.findIndex(function (text) { return text.indexOf('问题') >= 0 || text.indexOf('能力') >= 0 || text.indexOf('项目') >= 0; });
+    var hrRowsReal = hrTable && beforeIndex >= 0 && afterIndex >= 0 ? Array.from(hrTable.querySelectorAll('tbody tr')) : [];
+    var hrEntries = hrRowsReal.map(function (row, i) {
+      var before = clampScore((row.cells[beforeIndex] || {}).textContent);
+      var after = clampScore((row.cells[afterIndex] || {}).textContent);
+      if (before == null || after == null) return null;
+      return { label: ((row.cells[labelIndex >= 0 ? labelIndex : 0] || {}).textContent || ('项' + (i + 1))).trim(), before: before, after: after };
+    }).filter(Boolean);
+    var hrLabels = hrEntries.map(function (entry) { return entry.label; });
+    var hrBefore = hrEntries.map(function (entry) { return entry.before; });
+    var hrAfter = hrEntries.map(function (entry) { return entry.after; });
+    if (hrLabels.length) {
+      createChart('chartHrTrace', {
+        type: 'line',
+        data: {
+          labels: hrLabels,
+          datasets: [
+            { label: '模型初评', data: hrBefore, borderColor: accent, backgroundColor: 'transparent', borderWidth: 1.5, tension: 0.2, pointRadius: 5, pointHoverRadius: 7, pointBackgroundColor: accent },
+            { label: 'HR修改后', data: hrAfter, borderColor: risk, backgroundColor: 'transparent', borderWidth: 1.5, tension: 0.2, pointRadius: 5, pointHoverRadius: 7, pointBackgroundColor: risk, borderDash: [4, 3] }
+          ]
+        },
+        options: chartOptions({
+          scales: {
+            y: { min: 0, max: 100, grid: { color: hairline }, ticks: { color: textFaint, font: { size: 10, family: 'ui-monospace, monospace' } } },
+            x: { grid: { display: false }, ticks: { color: textDim, font: { size: 11 } } }
+          },
+          plugins: { legend: { display: true, position: 'bottom', labels: { color: textDim, font: { size: 10, family: 'ui-monospace, monospace' }, usePointStyle: true, pointStyle: 'rectRounded', padding: 10 } } }
+        })
+      });
+    } else {
+      setChartError('chartHrTrace');
+    }
+
+    var gateScore1 = finalScore;
+    var gateScore3 = clampScore(scenarioScoreNode && scenarioScoreNode.textContent);
+    var gateThreshold1 = threshold;
+    var gateThreshold3Cell = document.querySelector('[data-chart-source="gate-decision"] tbody tr:nth-child(3) td:nth-child(3)');
+    var gateThreshold3 = clampScore(gateThreshold3Cell && gateThreshold3Cell.textContent);
+    createChart('chartGateTrajectory', {
+      type: 'line',
+      data: {
+        labels: ['阶段1 匹配度', '阶段2 场景审核', '阶段3 HR发送', '阶段4 反馈评分'],
+        datasets: [
+          { label: '实际得分', data: [gateScore1, null, null, gateScore3], borderColor: accent, backgroundColor: 'rgba(200,169,106,0.12)', borderWidth: 1.5, tension: 0.3, pointRadius: 5, pointHoverRadius: 7, pointBackgroundColor: accent, fill: true, spanGaps: true },
+          { label: '参考线', data: [gateThreshold1, null, null, gateThreshold3], borderColor: risk, backgroundColor: 'transparent', borderWidth: 1, borderDash: [5, 4], pointRadius: 0, fill: false, spanGaps: true }
+        ]
+      },
+      options: chartOptions({
+        scales: {
+          y: { min: 0, max: 100, grid: { color: hairline }, ticks: { color: textFaint, font: { size: 10, family: 'ui-monospace, monospace' } } },
+          x: { grid: { display: false }, ticks: { color: textDim, font: { size: 10 } } }
+        },
+        plugins: { legend: { display: true, position: 'bottom', labels: { color: textDim, font: { size: 10, family: 'ui-monospace, monospace' }, usePointStyle: true, pointStyle: 'rectRounded', padding: 10 } } }
+      })
+    });
+  }
+
+  function rebuildCharts() {
+    chartRegistry.splice(0).forEach(function (chart) { chart.destroy(); });
+    chartsInitialized = false;
+    document.querySelectorAll('.chart-error').forEach(function (box) { box.classList.remove('chart-error'); });
+    initCharts();
+  }
+
+  document.querySelectorAll('.chart-filter button').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var filter = button.getAttribute('data-filter');
+      document.querySelectorAll('.chart-filter button').forEach(function (item) { item.setAttribute('aria-pressed', String(item === button)); });
+      document.querySelectorAll('#visuals [data-chart-group]').forEach(function (box) {
+        box.hidden = filter !== 'all' && box.getAttribute('data-chart-group') !== filter;
+      });
+      document.querySelectorAll('#visuals .chart-row').forEach(function (row) {
+        var visibleCount = Array.from(row.querySelectorAll('[data-chart-group]')).filter(function (box) { return !box.hidden; }).length;
+        row.classList.toggle('single-chart', visibleCount === 1);
+        row.hidden = visibleCount === 0;
+      });
+      chartRegistry.forEach(function (chart) {
+        if (chart.canvas && !chart.canvas.closest('[hidden]')) chart.resize();
+      });
+    });
+  });
+
+  initCharts();
+
+  var printWasPaper = false;
+  var printHiddenStates = [];
+  var printRowStates = [];
+  window.addEventListener('beforeprint', function () {
+    printWasPaper = document.body.classList.contains('theme-paper');
+    if (!printWasPaper) document.body.classList.add('theme-paper');
+    printHiddenStates = Array.from(document.querySelectorAll('#visuals [data-chart-group]')).map(function (box) { return { box: box, hidden: box.hidden }; });
+    printHiddenStates.forEach(function (state) { state.box.hidden = false; });
+    printRowStates = Array.from(document.querySelectorAll('#visuals .chart-row')).map(function (row) { return { row: row, hidden: row.hidden, single: row.classList.contains('single-chart') }; });
+    printRowStates.forEach(function (state) { state.row.hidden = false; state.row.classList.remove('single-chart'); });
+    rebuildCharts();
+    document.querySelectorAll('.reveal').forEach(function (item) { item.classList.add('in-view'); });
+    chartRegistry.forEach(function (chart) { chart.options.animation = false; chart.resize(); chart.update('none'); });
+  });
+  window.addEventListener('afterprint', function () {
+    if (!printWasPaper) document.body.classList.remove('theme-paper');
+    printHiddenStates.forEach(function (state) { state.box.hidden = state.hidden; });
+    printRowStates.forEach(function (state) { state.row.hidden = state.hidden; state.row.classList.toggle('single-chart', state.single); });
+    rebuildCharts();
+  });
+});
+</script>
+
+</body>
+</html>

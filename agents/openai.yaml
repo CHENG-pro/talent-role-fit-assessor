@@ -1,0 +1,4 @@
+interface:
+  display_name: "人岗匹配多源评估"
+  short_description: "基于多源证据生成人岗匹配与场景验证报告，供HR人工审阅复核"
+  default_prompt: "使用 $talent-role-fit-assessor 基于我提供的员工与岗位材料生成中性、可追溯的人岗匹配辅助报告。"
